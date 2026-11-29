@@ -126,7 +126,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 12h10M7 15h10"/>
             </svg>
-            <span id="pageSizeValue">10 / page</span>
+            <span id="pageSizeValue">10</span><span class="page-size-unit"> / page</span>
           </button>
           <div id="pageInfo" class="muted" aria-live="polite"></div>
           <div class="pager">
@@ -551,8 +551,8 @@
 
       const first = visible.length ? pageStart + 1 : 0;
       const last = Math.min(pageStart + pageSize, visible.length);
-      $("pageSizeValue").textContent = `${pageSize} / page`;
-      $("pageInfo").textContent = `Affichage ${first}–${last} sur ${visible.length}`;
+      $("pageSizeValue").textContent = String(pageSize);
+      $("pageInfo").textContent = `${first}–${last} / ${visible.length}`;
       $("pageIndex").textContent = `${page} / ${pageCount}`;
       $("prevPage").disabled = page <= 1;
       $("nextPage").disabled = page >= pageCount;
