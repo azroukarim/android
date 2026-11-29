@@ -132,10 +132,74 @@
     .identity { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
     .identity b { color: var(--cyan); font-size: 14px; }
     .masked { filter: blur(5px); user-select: none; }
+
+    /* Barre supérieure : bouton d'envoi à gauche, logo Streamplayer à droite. */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px;
+      max-width: 1080px; margin: 0 auto 26px; padding: 11px 16px;
+      border: 1px solid rgba(255, 255, 255, .14); border-radius: 16px;
+      background: linear-gradient(135deg, rgba(18, 17, 30, .94), rgba(28, 26, 43, .90));
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .10);
+    }
+    .topbar-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+    .topbar-brand .brand-mark {
+      width: 38px; height: 38px; margin: 0; border-radius: 11px; font-size: 15px;
+      box-shadow: 0 0 0 4px rgba(89, 224, 255, .08), 0 8px 20px rgba(89, 224, 255, .20);
+    }
+    .topbar-brand .brand-name { font-size: 19px; font-weight: 800; letter-spacing: .2px; white-space: nowrap; }
+    .topbar-brand .brand-name span { color: var(--cyan); }
+    .topbar-action {
+      display: inline-flex; align-items: center; gap: 9px; padding: 10px 14px; font-size: 13px;
+      border-color: rgba(89, 224, 255, .42);
+      background: linear-gradient(135deg, rgba(89, 224, 255, .16), rgba(108, 92, 231, .22));
+      color: #e9fbff;
+    }
+    .topbar-action svg {
+      width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
+      stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .hero { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 28px; text-align: center; }
+
+    /* Page plein écran « Envoyer une playlist à distance ». */
+    .send-page {
+      position: fixed; inset: 0; z-index: 60; overflow-y: auto;
+      background:
+        radial-gradient(900px 620px at 10% 12%, #2b3199 0%, rgba(43, 49, 153, 0) 60%),
+        radial-gradient(900px 620px at 92% 10%, #cf6a3c 0%, rgba(207, 106, 60, 0) 60%),
+        linear-gradient(150deg, #1a1440 0%, #3a1748 45%, #6a2524 100%);
+    }
+    .send-page[hidden] { display: none; }
+    .send-shell { max-width: 900px; margin: 0 auto; padding: 18px 18px 60px; }
+    .send-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .type-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
+    .type-picker button {
+      display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px;
+      font-size: 13px; border-color: rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .06);
+    }
+    .type-picker button svg {
+      width: 22px; height: 22px; fill: none; stroke: currentColor;
+      stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .type-picker button.active {
+      border-color: var(--cyan); color: #eafcff;
+      background: linear-gradient(135deg, rgba(89, 224, 255, .20), rgba(108, 92, 231, .24));
+      box-shadow: 0 0 0 1px rgba(89, 224, 255, .30), 0 12px 26px rgba(89, 224, 255, .16);
+    }
+    .send-identity { color: var(--cyan-2); font-size: 12.5px; }
     @media (max-width: 640px) {
       .wrap { padding: 24px 12px 40px; }
       .card { padding: 18px 15px; }
       .brand strong { font-size: 25px; }
+      .topbar { gap: 8px; padding: 10px 12px; }
+      .topbar-action { padding: 9px 10px; font-size: 11px; gap: 6px; }
+      .topbar-action svg { width: 15px; height: 15px; }
+      .topbar-brand { gap: 7px; }
+      .topbar-brand .brand-mark { width: 32px; height: 32px; font-size: 13px; }
+      .topbar-brand .brand-name { font-size: 16px; }
+      .type-picker { grid-template-columns: 1fr; }
+      .send-top { flex-wrap: wrap; justify-content: center; }
       .actions button { width: 100%; }
       th, td { display: block; width: 100%; border: 0; padding: 5px 0; text-align: center; }
       thead { display: none; }
@@ -146,14 +210,21 @@
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div class="brand">
+  <header class="topbar">
+    <button class="topbar-action" id="openSend" type="button" title="Envoyer une playlist à distance">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8 21 3Z"/></svg>
+      <span>Envoyer une playlist à distance</span>
+    </button>
+    <a class="topbar-brand" href="device.html" aria-label="Streamplayer — Portail du boîtier">
       <span class="brand-mark" aria-hidden="true">▶</span>
-      <strong>Stream<span>player</span></strong>
-      <small>Portail du boîtier</small>
-    </div>
-    <p class="tagline">Gérez vos serveurs en toute simplicité</p>
+      <span class="brand-name">Stream<span>player</span></span>
+    </a>
   </header>
+
+  <div class="hero">
+    <div class="eyebrow">Portail du boîtier</div>
+    <p class="tagline">Gérez vos serveurs en toute simplicité</p>
+  </div>
 
   <section class="card locked" id="loginCard">
     <div class="eyebrow">Connexion sécurisée</div>
@@ -282,6 +353,73 @@
       <p id="empty" class="muted" hidden>Aucun serveur pour ce boîtier.</p>
     </section>
   </main>
+</div>
+
+<!-- Page dédiée : envoyer une playlist au boîtier. -->
+<div class="send-page" id="sendPage" hidden>
+  <div class="send-shell">
+    <div class="send-top">
+      <button class="ghost small" id="closeSend" type="button">← Retour au portail</button>
+      <span class="topbar-brand">
+        <span class="brand-mark" aria-hidden="true">▶</span>
+        <span class="brand-name">Stream<span>player</span></span>
+      </span>
+    </div>
+    <section class="card">
+      <div class="section-head">
+        <div class="eyebrow">Envoi à distance</div>
+        <h1>Envoyer une playlist à distance</h1>
+        <p class="hint">Choisissez le type de serveur à envoyer au boîtier <b class="send-identity" id="sendFp">—</b>. Il sera importé au prochain démarrage ou via « Compte → Recevoir une playlist ».</p>
+      </div>
+
+      <div class="type-picker" id="typePicker">
+        <button type="button" class="active" data-type="xtream">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg>
+          Xtream Codes
+        </button>
+        <button type="button" data-type="m3u">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 11h11M4 16h16M4 21h8"/></svg>
+          Lien M3U
+        </button>
+        <button type="button" data-type="stalker">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M7 15h.01M11 15h.01M15 15h.01M6 10h12"/></svg>
+          MAG / Stalker
+        </button>
+      </div>
+
+      <form id="sendForm">
+        <input type="hidden" id="sendType" value="xtream" />
+        <div class="row">
+          <div>
+            <label for="sendName">Nom (optionnel)</label>
+            <input id="sendName" placeholder="Mon serveur" autocomplete="off" />
+          </div>
+          <div>
+            <label for="sendUrl" id="sendUrlLabel">URL du serveur Xtream</label>
+            <input id="sendUrl" class="mono" placeholder="http://serveur:8080" autocomplete="off" spellcheck="false" required />
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div id="sendXCreds">
+            <label for="sendUser">Utilisateur Xtream</label>
+            <input id="sendUser" autocomplete="off" spellcheck="false" />
+          </div>
+          <div id="sendXPass">
+            <label for="sendPass">Mot de passe Xtream</label>
+            <input id="sendPass" type="password" autocomplete="new-password" />
+          </div>
+          <div id="sendMMac">
+            <label for="sendMac">MAC MAG (00:1A:79:…)</label>
+            <input id="sendMac" class="mono" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" />
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" type="submit">Envoyer au boîtier</button>
+        </div>
+        <p id="sendMsg"></p>
+      </form>
+    </section>
+  </div>
 </div>
 
 <script>
@@ -484,6 +622,7 @@
   }
 
   function logout() {
+    closeSend();
     clearSession();
     state.fp = state.key = "";
     state.rows = [];
@@ -708,6 +847,74 @@
     }
   }
 
+  // ---------- Page « Envoyer une playlist à distance » ----------
+  function setSendType(type) {
+    $("sendType").value = type;
+    const picker = $("typePicker");
+    for (const button of picker.querySelectorAll("button[data-type]")) {
+      button.classList.toggle("active", button.dataset.type === type);
+    }
+    $("sendXCreds").hidden = type !== "xtream";
+    $("sendXPass").hidden = type !== "xtream";
+    $("sendMMac").hidden = type !== "stalker";
+    $("sendUrlLabel").textContent = type === "m3u"
+      ? "Lien complet de la playlist M3U"
+      : type === "stalker" ? "URL du portail MAG / Stalker" : "URL du serveur Xtream";
+    $("sendUrl").placeholder = type === "m3u"
+      ? "http://serveur/playlist.m3u8"
+      : type === "stalker" ? "http://portail-mag:8080" : "http://serveur:8080";
+  }
+
+  function openSend() {
+    if (!state.fp || !/^[0-9]{6}$/.test(state.key)) {
+      msg("loginMsg", "Connectez-vous d’abord avec la MAC et la clé affichées sur le boîtier.");
+      $("fp").focus();
+      return;
+    }
+    $("sendFp").textContent = state.fp;
+    $("sendPage").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("sendForm").reset();
+    setSendType("xtream");
+    msg("sendMsg", "");
+  }
+
+  function closeSend() {
+    $("sendPage").hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  async function sendServer(event) {
+    event.preventDefault();
+    const type = $("sendType").value;
+    const url = $("sendUrl").value.trim();
+    if (!url) return msg("sendMsg", "L’URL est obligatoire.");
+    if (type === "xtream" && (!$("sendUser").value.trim() || !$("sendPass").value)) {
+      return msg("sendMsg", "Utilisateur et mot de passe Xtream sont obligatoires.");
+    }
+    if (type === "stalker" && !$("sendMac").value.trim()) {
+      return msg("sendMsg", "La MAC MAG est obligatoire.");
+    }
+    msg("sendMsg", "Envoi au boîtier…");
+    try {
+      await rpc("device_portal_save", {
+        p_id: null,
+        p_type: type,
+        p_name: $("sendName").value.trim(),
+        p_url: url,
+        p_username: type === "xtream" ? $("sendUser").value.trim() : "",
+        p_password: type === "xtream" ? $("sendPass").value : "",
+        p_mac: type === "stalker" ? normalizeFp($("sendMac").value) : "",
+      });
+      $("sendForm").reset();
+      setSendType(type);
+      msg("sendMsg", "Serveur envoyé au boîtier. Il apparaîtra au prochain démarrage (ou « Recevoir une playlist »).", true);
+      await refresh();
+    } catch (error) {
+      msg("sendMsg", "Envoi impossible : " + error.message);
+    }
+  }
+
   $("loginForm").addEventListener("submit", login);
   $("saveKey").addEventListener("click", changeKey);
   $("logout").addEventListener("click", logout);
@@ -715,8 +922,19 @@
   $("refresh").addEventListener("click", refresh);
   $("type").addEventListener("change", syncFields);
   $("serverForm").addEventListener("submit", save);
+  $("openSend").addEventListener("click", openSend);
+  $("closeSend").addEventListener("click", closeSend);
+  $("sendForm").addEventListener("submit", sendServer);
+  $("typePicker").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-type]");
+    if (button) setSendType(button.dataset.type);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("sendPage").hidden) closeSend();
+  });
   wireMacInput($("fp"));
   wireMacInput($("mac"));
+  wireMacInput($("sendMac"));
   syncFields();
 
   async function init() {
