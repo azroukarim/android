@@ -342,7 +342,68 @@
       return "Actif";
     }
 
+    let openMenuButton = null;
+
+    function closeMenus() {
+      document.querySelectorAll(".row-menu").forEach((menu) => menu.remove());
+      if (openMenuButton) {
+        openMenuButton.setAttribute("aria-expanded", "false");
+        openMenuButton = null;
+      }
+    }
+
+    function openRowMenu(button, entries) {
+      const sameButton = openMenuButton === button;
+      closeMenus();
+      if (sameButton) return;
+
+      const menu = document.createElement("div");
+      menu.className = "row-menu";
+      menu.setAttribute("role", "menu");
+      for (const entry of entries) {
+        if (entry.separator) {
+          const sep = document.createElement("div");
+          sep.className = "menu-sep";
+          menu.appendChild(sep);
+          continue;
+        }
+        if (entry.title) {
+          const title = document.createElement("div");
+          title.className = "menu-title";
+          title.textContent = entry.title;
+          menu.appendChild(title);
+          continue;
+        }
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = entry.danger ? "danger" : "";
+        item.textContent = entry.label;
+        item.addEventListener("click", () => {
+          closeMenus();
+          entry.action();
+        });
+        menu.appendChild(item);
+      }
+      document.body.appendChild(menu);
+
+      const rect = button.getBoundingClientRect();
+      menu.style.top = `${rect.bottom + 6}px`;
+      menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+      button.setAttribute("aria-expanded", "true");
+      openMenuButton = button;
+    }
+
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".row-menu") && !event.target.closest("[data-row-menu]")) closeMenus();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeMenus();
+    });
+    window.addEventListener("resize", closeMenus);
+    window.addEventListener("scroll", closeMenus, true);
+
     function render() {
+      closeMenus();
       const q = $("search").value.trim().toLowerCase();
       const filter = $("filter").value;
       const visible = licenses.filter((item) => {
@@ -403,57 +464,54 @@
         actions.dataset.label = "Actions";
         actions.className = "actions";
 
-        const toggle = document.createElement("button");
-        toggle.className = "small " + (item.is_active ? "danger" : "primary");
-        toggle.textContent = item.is_active ? "Désactiver" : "Activer";
-        toggle.addEventListener("click", () => toggleActive(item));
+        const durationBtn = document.createElement("button");
+        durationBtn.type = "button";
+        durationBtn.className = "small ghost icon-btn";
+        durationBtn.dataset.rowMenu = "duration";
+        durationBtn.title = "Durée";
+        durationBtn.setAttribute("aria-label", "Changer la durée d’activation");
+        durationBtn.setAttribute("aria-expanded", "false");
+        durationBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+        durationBtn.addEventListener("click", () => openRowMenu(durationBtn, [
+          { title: "Prolonger la durée" },
+          { label: "+ 24 heures", action: () => extendLicense(item, "24h") },
+          { label: "+ 48 heures", action: () => extendLicense(item, "48h") },
+          { label: "+ 7 jours", action: () => extendLicense(item, "7d") },
+          { label: "+ 365 jours", action: () => extendLicense(item, "365d") },
+          { label: "Illimité (jusqu’à 2063)", action: () => extendLicense(item, "2063") },
+        ]));
 
-        const edit = document.createElement("button");
-        edit.className = "small ghost";
-        edit.textContent = "Modifier";
-        edit.addEventListener("click", () => openEdit(item));
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "small ghost icon-btn";
+        moreBtn.dataset.rowMenu = "actions";
+        moreBtn.title = "Actions";
+        moreBtn.setAttribute("aria-label", "Actions du boîtier");
+        moreBtn.setAttribute("aria-expanded", "false");
+        moreBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg>';
+        moreBtn.addEventListener("click", () => openRowMenu(moreBtn, [
+          {
+            label: item.is_active ? "Désactiver" : "Activer",
+            danger: !!item.is_active,
+            action: () => toggleActive(item),
+          },
+          { label: "Modifier", action: () => openEdit(item) },
+          {
+            label: "Copier",
+            action: async () => {
+              try {
+                await navigator.clipboard.writeText(item.device_fingerprint);
+                toast("Identifiant copié");
+              } catch {
+                toast("Copie impossible", true);
+              }
+            },
+          },
+          { separator: true },
+          { label: "Supprimer", danger: true, action: () => removeLicense(item) },
+        ]));
 
-        const remove = document.createElement("button");
-        remove.className = "small ghost";
-        remove.textContent = "Supprimer";
-        remove.addEventListener("click", () => removeLicense(item));
-
-        const copy = document.createElement("button");
-        copy.className = "small ghost";
-        copy.textContent = "Copier";
-        copy.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(item.device_fingerprint);
-            toast("Identifiant copié");
-          } catch {
-            toast("Copie impossible", true);
-          }
-        });
-
-        const extend = document.createElement("select");
-        extend.className = "small";
-        extend.title = "Changer la durée d’activation";
-        extend.setAttribute("aria-label", "Changer la durée d’activation");
-        for (const [value, label] of [
-          ["", "Durée…"],
-          ["24h", "+ 24 heures"],
-          ["48h", "+ 48 heures"],
-          ["7d", "+ 7 jours"],
-          ["365d", "+ 365 jours"],
-          ["2063", "Illimité (jusqu’à 2063)"],
-        ]) {
-          const option = document.createElement("option");
-          option.value = value;
-          option.textContent = label;
-          extend.appendChild(option);
-        }
-        extend.addEventListener("change", async () => {
-          const kind = extend.value;
-          extend.value = "";
-          if (kind) await extendLicense(item, kind);
-        });
-
-        actions.append(toggle, edit, extend, copy, remove);
+        actions.append(durationBtn, moreBtn);
         tr.append(fp, st, act, exp, notes, actions);
         rows.appendChild(tr);
       }
