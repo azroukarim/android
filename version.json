@@ -1,18 +1,18 @@
 {
-    "version":  "5.3.122",
-    "notes":  "Correction ecran noir sur telephone apres double OK (surface video rafraichie) et sous-titres: lecture de l\u0027identifiant TMDb du flux Xtream pour eviter les faux correspondances (ex. Apocalypse Z).",
     "files":  {
+                  "x86_64":  {
+                                 "sha256":  "4bfc1cd5c2a350c3dbd98a388b850a0ed861b7bd0ef0353a63fa9c6822e1931b",
+                                 "name":  "Streamplayer_v5.3.123_x86_64.apk"
+                             },
                   "arm64-v8a":  {
-                                    "name":  "Streamplayer_v5.3.122_arm64.apk",
-                                    "sha256":  "8133002e38d6b1b80205dc7861b1b1bde1adfd35cd775772fa0360d0cb2fe381"
+                                    "sha256":  "978eff74961eada013021374f1f652484e421320faee13ad2ab648c918b757af",
+                                    "name":  "Streamplayer_v5.3.123_arm64.apk"
                                 },
                   "armeabi-v7a":  {
-                                      "name":  "Streamplayer_v5.3.122_arm32.apk",
-                                      "sha256":  "8d2246008ae0c637237c38ba9efe7cb56a3444c9bed23002b24a906dca789386"
-                                  },
-                  "x86_64":  {
-                                 "name":  "Streamplayer_v5.3.122_x86_64.apk",
-                                 "sha256":  "f59d7bce4820ed5c7dbaa375160de76683537ae0dc645dcbe86dc8a3e886dd8d"
-                             }
-              }
+                                      "sha256":  "6e195007317634400eea614da81107ded502b6f00c88bbe4f46e8b164b6393f8",
+                                      "name":  "Streamplayer_v5.3.123_arm32.apk"
+                                  }
+              },
+    "version":  "5.3.123",
+    "notes":  "Remplacement de VLC par FFmpeg/libmpv (plus d\u0027ecran noir au changement de format d\u0027image), correction du spinner de buffering et annonce de la compatibilite boitier TV / Android TV / Google TV / WSA."
 }

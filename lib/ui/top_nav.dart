@@ -7,7 +7,17 @@ import 'tv_focus.dart';
 class TopNav extends StatelessWidget {
   final String current;
   final Gradient? background;
-  const TopNav({super.key, required this.current, this.background});
+
+  /// Optional context label shown just before the search magnifier. The
+  /// Movies/Series screens use it for the current bouquet name.
+  final String? trailingLabel;
+
+  const TopNav({
+    super.key,
+    required this.current,
+    this.background,
+    this.trailingLabel,
+  });
 
   static const _keys = ['home', 'live', 'movies', 'series'];
 
@@ -73,6 +83,25 @@ class TopNav extends StatelessWidget {
                   ),
               ],
               const Spacer(),
+              if (trailingLabel != null && trailingLabel!.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 240),
+                    child: Text(
+                      trailingLabel!.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               _SearchBox(
                 compact: compact,
                 red: background != null,
@@ -122,7 +151,7 @@ class _NavItemState extends State<_NavItem> {
             widget.label,
             style: TextStyle(
               fontSize: widget.fontSize,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               color: widget.selected
                   ? kAccent
                   : (_focused ? Colors.white : Colors.white),
@@ -211,7 +240,7 @@ class _Logo extends StatelessWidget {
           style: TextStyle(
             color: Colors.white,
             fontSize: compact ? 16 : 20,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w900,
           ),
         ),
         Text(
@@ -219,7 +248,7 @@ class _Logo extends StatelessWidget {
           style: TextStyle(
             color: const Color(0xFF59E0FF),
             fontSize: compact ? 16 : 20,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w900,
           ),
         ),
       ],

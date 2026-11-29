@@ -13,8 +13,10 @@ import '../l10n/app_localizations.dart';
 import '../data/repository.dart';
 import '../data/stalker_api.dart';
 import '../data/subtitles.dart';
+import '../data/weather_service.dart';
 import '../theme.dart';
 import 'back_guard.dart';
+import 'marquee_text.dart';
 import 'tv_focus.dart';
 
 class PlayerScreen extends StatefulWidget {
@@ -57,7 +59,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   bool _controlsVisible = true;
   bool _buffering = true;
-  bool _playing = true;
+  bool _playing = false;
+  // Engines can miss (or replay) their buffering transition when the same
+  // source is reopened from Mini TV, and live streams often report buffering
+  // while frames are already arriving. Progress of the engine clock is the
+  // authoritative "the picture is really running" signal for the spinner.
+  Duration _lastEnginePosition = Duration.zero;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   bool _scrubbing = false;
@@ -139,6 +146,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   bool get _isLive => widget.kind == MediaKind.live;
 
+  /// The spinner must not cover a picture that is already playing. Some VLC and
+  /// MPV sessions keep reporting "buffering" (or never repeat "playing") while
+  /// frames are arriving, so the raw stream value alone is not enough.
+  bool get _waitingForPicture => _buffering && !_playing;
+
   /// Only series episodes show previous / next buttons in the info bar.
   /// Movies keep the bar focused on playback, the timeline, audio/subs and
   /// the screen mode. Live TV keeps its own channel zapping controls.
@@ -152,6 +164,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WakelockPlus.enable();
+    unawaited(WeatherService.I.refreshIfStale());
     WidgetsBinding.instance.addObserver(this);
     // Re-apply immersive mode: the status/navigation bars can come back after
     // the Live screen and would shrink the full-screen video.
@@ -195,7 +208,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     PlaybackService.I.fullscreen.value = true;
     // The Live mini preview always runs on MPV: stop it so the chosen engine
     // does not decode the stream a second time in the background.
-    if (_player.kind != PlayerEngineKind.mpv) {
+    // MPV and the FFmpeg choice share the same long-lived media_kit player
+    // via MpvPlayerEngine, so the Mini TV preview must not be stopped for them.
+    if (_player is! MpvPlayerEngine) {
       PlaybackService.I.stopIfCreated();
     }
 
@@ -377,6 +392,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final resume = _isLive ? null : ResumeService.I.entryFor(widget.kind, item);
     setState(() {
       _buffering = true;
+      _playing = false;
+      _lastEnginePosition = Duration.zero;
       _position = Duration.zero;
       // Prefer the provider's duration when the stream itself does not report
       // one (common for some series episodes), so the counter is never stuck
@@ -403,6 +420,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (!mounted || openToken != _openToken || index != _index) return;
     }
     final opening = _player.open(url).catchError((_) {});
+    // A subtitle downloaded for the previous movie must never stay attached:
+    // clear it before the auto-search for the new item starts.
+    unawaited(_player.setSubtitleTrack(null));
     if (_isLive) {
       _subtitleToken++;
       _loadEpg(item);
@@ -421,21 +441,34 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     Future<void> opening,
   ) async {
     try {
+      // The movie duration from the player is more reliable than the history
+      // copy of the item: it is used to pick the subtitle release whose last
+      // cue matches the film being played.
+      // Some engines keep their open future pending until the first frame.
+      // Never let that block the subtitle search forever.
+      await opening.timeout(const Duration(seconds: 8), onTimeout: () {});
+      var seconds = _player.currentDuration.inSeconds;
+      for (var i = 0; i < 10 && seconds <= 0; i++) {
+        await Future.delayed(const Duration(milliseconds: 300));
+        seconds = _player.currentDuration.inSeconds;
+      }
       final result = await SubtitleService.I.downloadFor(
         item,
         kind: widget.kind,
         groupName: widget.groupName,
+        durationSeconds: seconds > 0 ? seconds : null,
       );
       if (result == null) return;
-      await opening;
       if (!mounted || token != _subtitleToken || _subtitleChosenByUser) return;
-      await _player.setSubtitleFile(
-        result.path,
-        title: S.of(context).t('player.autoProvider', {
-          'provider': result.provider,
-        }),
-        language: result.language,
-      );
+      await _player
+          .setSubtitleFile(
+            result.path,
+            title: S.of(context).t('player.autoProvider', {
+              'provider': result.provider,
+            }),
+            language: result.language,
+          )
+          .timeout(const Duration(seconds: 10), onTimeout: () {});
     } catch (_) {
       // A missing subtitle must never interrupt playback.
     }
@@ -749,8 +782,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   /// This is what makes an episode show `2:40 / 42:00` instead of `--:--`
   /// when its duration stream was missed or never emitted.
   void _syncEngineState() {
-    if (_isLive || _items.isEmpty) return;
+    if (_items.isEmpty) return;
     final position = _player.currentPosition;
+    // A moving clock means real frames are reaching the surface. Clear the
+    // spinner even when the engine still reports buffering (common on live
+    // VLC/MPV streams) or never repeated its "playing" event.
+    if (position > _lastEnginePosition) {
+      _lastEnginePosition = position;
+      if (_buffering || !_playing) {
+        setState(() {
+          _buffering = false;
+          _playing = true;
+        });
+      }
+    }
+    if (_isLive) return;
     var duration = _player.currentDuration;
     if (duration <= Duration.zero && _items.isNotEmpty) {
       duration = _items[_index].duration ?? Duration.zero;
@@ -876,8 +922,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   String _subtitleLabel(AppTrack track, int index) {
+    // The player engines report attached subtitles with their full cache path.
+    // Show only the file name in the AUDIO / SUBS menu.
+    final title = cleanSubtitleTrackTitle(track.title);
     return _trackName(
-      track.title,
+      title.isEmpty ? null : title,
       track.language,
       S.of(context).t('player.subtitleTrack', {'number': '${index + 1}'}),
     );
@@ -919,14 +968,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (!_settingsOpen) return;
     setState(() => _settingsOpen = false);
     _restartHideTimer();
-  }
-
-  void _toggleSettings() {
-    if (_settingsOpen) {
-      _closeSettings();
-    } else {
-      _openSettings();
-    }
   }
 
   void _moveSettings(int delta) {
@@ -1487,9 +1528,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (bitrate != null && bitrate > 0) {
       parts.add('${(bitrate / 1000000).toStringAsFixed(1)} Mbps');
     }
-    if (parts.isEmpty) {
-      parts.add(_isLive ? 'LIVE' : 'VOD');
-    }
+    if (parts.isEmpty) return '';
     return parts.join('  ·  ');
   }
 
@@ -1587,7 +1626,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       onTap: _showControls,
                     ),
                   ),
-                if (_buffering)
+                if (_waitingForPicture)
                   const Center(
                     child: SizedBox(
                       width: 44,
@@ -1598,7 +1637,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       ),
                     ),
                   ),
-                if (_controlsVisible) _buildTopBar(item),
+                if (_controlsVisible) _buildTopBar(),
                 if (_controlsVisible && !_channelListOpen) _buildInfoBar(item),
                 if (_channelListOpen && _isLive) _buildChannelList(),
                 if (_settingsOpen) _buildSettingsPanel(),
@@ -1611,7 +1650,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _buildTopBar(MediaItem item) {
+  Widget _buildTopBar() {
     return Positioned(
       top: 0,
       left: 0,
@@ -1628,78 +1667,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         child: Row(
           children: [
             const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 30),
-            const SizedBox(width: 12),
-            if (_isLive)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: kRed,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(
-                  S.of(context).t('player.live'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                item.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
+            const Spacer(),
+            Text(
+              _clock,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
               ),
             ),
-            Tooltip(
-              message: S.of(context).t('player.hideControls'),
-              child: GestureDetector(
-                onTap: _hideControls,
-                child: Container(
-                  margin: const EdgeInsets.only(right: 14),
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: const Icon(
-                    Icons.visibility_off_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-            GestureDetector(
-              onTap: _toggleSettings,
-              child: Container(
-                margin: const EdgeInsets.only(right: 14),
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: _settingsOpen
-                      ? kAccent.withValues(alpha: 0.20)
-                      : Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: _settingsOpen ? kAccent : Colors.white24,
-                  ),
-                ),
-                child: Icon(
-                  Icons.settings_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-            ),
+            const SizedBox(width: 18),
             Text(
               '${_index + 1} / ${_items.length}',
               style: const TextStyle(color: Colors.white, fontSize: 15),
@@ -1797,7 +1775,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w900,
                               letterSpacing: 1.1,
                             ),
                           ),
@@ -1867,7 +1845,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                         fontSize: 14,
                                         fontWeight: selected
                                             ? FontWeight.w900
-                                            : FontWeight.w700,
+                                            : FontWeight.w800,
                                       ),
                                     ),
                                   ),
@@ -1998,7 +1976,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w900,
                         letterSpacing: 1.1,
                       ),
                     ),
@@ -2063,7 +2041,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             style: const TextStyle(
               color: Colors.white,
               fontSize: 10,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               letterSpacing: 1.2,
             ),
           ),
@@ -2119,10 +2097,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   color: selected ? Colors.white : Colors.white,
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w800,
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ),
@@ -2156,7 +2135,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     letterSpacing: 1.1,
                   ),
                 ),
@@ -2216,7 +2195,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w900,
                   letterSpacing: 1.0,
                 ),
               ),
@@ -2324,10 +2303,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 group.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   color: selected ? Colors.white : Colors.white,
-                  fontSize: 12.5,
-                  fontWeight: focused ? FontWeight.w900 : FontWeight.w800,
+                  fontSize: 11.5,
+                  fontWeight: focused ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ),
@@ -2383,7 +2363,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 11.5,
-                  fontWeight: current ? FontWeight.w900 : FontWeight.w800,
+                  fontWeight: current ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ),
@@ -2413,10 +2393,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 item.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 13.5,
-                  fontWeight: current ? FontWeight.w900 : FontWeight.w800,
+                  fontSize: 12.0,
+                  fontWeight: current ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ),
@@ -2470,7 +2451,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               style: const TextStyle(
                                 color: kAccent,
                                 fontSize: 22,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w900,
                                 height: 1,
                               ),
                             ),
@@ -2482,31 +2463,33 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                 height: 1,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                                child: Text(
-                                  _playingGroupName.isNotEmpty
-                                      ? _playingGroupName.toUpperCase()
-                                      : _kindLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 10,
-                                    letterSpacing: 1.1,
+                            if (_playingGroupName.isNotEmpty || !_isLive) ...[
+                              const SizedBox(width: 12),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                  child: Text(
+                                    _playingGroupName.isNotEmpty
+                                        ? _playingGroupName.toUpperCase()
+                                        : _kindLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white60,
+                                      fontSize: 10,
+                                      letterSpacing: 1.1,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 5),
@@ -2517,7 +2500,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 27,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w900,
                             height: 1.1,
                           ),
                         ),
@@ -2536,43 +2519,36 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       crossAxisAlignment: CrossAxisAlignment.end,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          _clock,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            height: 1,
+                        if (_streamInfo.isNotEmpty) ...[
+                          Text(
+                            _streamInfo,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              letterSpacing: 0.2,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _streamInfo,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
+                          const SizedBox(height: 6),
+                        ],
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             Icon(
-                              _buffering
+                              _waitingForPicture
                                   ? Icons.hourglass_top_rounded
                                   : (_playing
                                         ? Icons.play_arrow_rounded
                                         : Icons.pause_rounded),
-                              color: _buffering ? kAccent : Colors.white,
+                              color:
+                                  _waitingForPicture ? kAccent : Colors.white,
                               size: 15,
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              _buffering
+                              _waitingForPicture
                                   ? S.of(context).t('player.loading')
                                   : S
                                         .of(context)
@@ -2582,12 +2558,22 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                               : 'player.paused',
                                         ),
                               style: TextStyle(
-                                color: _buffering ? kAccent : Colors.white,
+                                color:
+                                    _waitingForPicture ? kAccent : Colors.white,
                                 fontSize: 10,
                                 letterSpacing: 1,
                               ),
                             ),
                           ],
+                        ),
+                        ValueListenableBuilder<WeatherInfo?>(
+                          valueListenable: WeatherService.I.current,
+                          builder: (context, weather, _) {
+                            if (weather == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return _buildInfobarWeather(weather);
+                          },
                         ),
                       ],
                     ),
@@ -2635,28 +2621,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       ),
                     ),
                   ),
-                  if (_isLive)
-                    Row(
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: kRed,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          S.of(context).t('player.live'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            letterSpacing: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
                 ],
               ),
             ],
@@ -2672,38 +2636,98 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     MediaKind.series => S.of(context).t('player.series'),
   };
 
+  /// Weather under the LECTURE status: today and tomorrow at a glance.
+  Widget _buildInfobarWeather(WeatherInfo weather) {
+    TextStyle textStyle() => const TextStyle(
+      color: Colors.white70,
+      fontSize: 10,
+      height: 1.35,
+    );
+    Widget line(IconData icon, String label) => Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Icon(icon, color: Colors.white70, size: 13),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: textStyle(),
+          ),
+        ),
+      ],
+    );
+
+    final days = weather.days;
+    if (days.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: line(
+          weather.icon,
+          '${weather.temperature.round()}°C · ${weather.city}',
+        ),
+      );
+    }
+    final today = days.first;
+    final tomorrow = days.length > 1 ? days[1] : null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          line(
+            today.icon,
+            '${S.of(context).t('weather.today')} '
+            '${today.max.round()}°/${today.min.round()}° · ${weather.city}',
+          ),
+          if (tomorrow != null)
+            line(
+              tomorrow.icon,
+              '${S.of(context).t('weather.tomorrow')} '
+              '${tomorrow.max.round()}°/${tomorrow.min.round()}°',
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLogo(MediaItem item) {
+    // Movies and series use a real poster (portrait): give it a taller frame
+    // than the square channel logo so it stays readable in the info bar.
+    final vod = widget.kind != MediaKind.live;
     return Container(
-      width: 80,
-      height: 80,
-      padding: const EdgeInsets.all(8),
+      width: vod ? 108.0 : 96.0,
+      height: vod ? 150.0 : 96.0,
+      padding: EdgeInsets.all(vod ? 5 : 10),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(vod ? 9 : 7),
         border: Border.all(color: Colors.white12),
       ),
       child: item.logo.isNotEmpty
           ? Image.network(
               item.logo,
               fit: BoxFit.contain,
-              cacheWidth: 200,
-              errorBuilder: (_, _, _) => _logoFallback(item),
+              cacheWidth: vod ? 320 : 240,
+              errorBuilder: (_, _, _) => _logoFallback(item, vod),
             )
-          : _logoFallback(item),
+          : _logoFallback(item, vod),
     );
   }
 
-  Widget _logoFallback(MediaItem item) {
+  Widget _logoFallback(MediaItem item, [bool large = false]) {
     final letter = item.name.isEmpty
         ? 'TV'
         : item.name.substring(0, 1).toUpperCase();
     return Center(
       child: Text(
         letter,
-        style: const TextStyle(
+        style: TextStyle(
           color: Colors.white,
-          fontSize: 30,
-          fontWeight: FontWeight.w800,
+          fontSize: large ? 44 : 36,
+          fontWeight: FontWeight.w900,
         ),
       ),
     );
@@ -2714,7 +2738,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final title = program?.title.isNotEmpty == true
         ? program!.title
         : S.of(context).t('player.noProgramme');
-    return Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2725,20 +2749,27 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               style: const TextStyle(
                 color: kRed,
                 fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 letterSpacing: 1.4,
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 820),
+                  child: MarqueeText(
+                    text: title,
+                    gap: 56,
+                    speed: 40,
+                    startDelay: const Duration(milliseconds: 700),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -2776,6 +2807,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           ],
         ),
       ],
+    );
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<String>(title),
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 10),
+          child: child,
+        ),
+      ),
+      child: content,
     );
   }
 
@@ -2974,7 +3019,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 letterSpacing: 1,
               ),
             ),
@@ -2984,7 +3029,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 9,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ],
@@ -3017,7 +3062,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 letterSpacing: 1,
               ),
             ),
@@ -3033,7 +3078,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 9,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w900,
                   letterSpacing: 0.4,
                 ),
               ),
@@ -3044,7 +3089,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 9,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ],
@@ -3081,7 +3126,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             style: const TextStyle(
               color: Colors.white,
               fontSize: 9,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               letterSpacing: 0.4,
             ),
           ),
@@ -3132,7 +3177,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               style: TextStyle(
                 color: foreground,
                 fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 letterSpacing: 1,
               ),
             ),
@@ -3142,7 +3187,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               style: TextStyle(
                 color: foreground,
                 fontSize: 9,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ],
@@ -3166,7 +3211,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             style: const TextStyle(
               color: Colors.white,
               fontSize: 10,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               letterSpacing: 0.5,
             ),
           ),
@@ -3239,7 +3284,7 @@ class _ResumeDialog extends StatelessWidget {
               style: const TextStyle(
                 color: Colors.white70,
                 fontSize: 14,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 height: 1.35,
               ),
             ),
@@ -3369,7 +3414,7 @@ class _BouquetButton extends StatelessWidget {
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 letterSpacing: 1.1,
               ),
             ),
@@ -3403,7 +3448,7 @@ class _PageButton extends StatelessWidget {
           style: const TextStyle(
             color: kAccent,
             fontSize: 10.5,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w900,
             letterSpacing: 0.4,
           ),
         ),

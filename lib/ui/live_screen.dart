@@ -14,6 +14,7 @@ import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'app_backdrop.dart';
 import 'back_guard.dart';
+import 'marquee_text.dart';
 import 'player_screen.dart';
 import 'top_nav.dart';
 import 'tv_focus.dart';
@@ -497,7 +498,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 1.1,
                   ),
                 ),
@@ -655,7 +656,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 9,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 1,
                                 ),
                               ),
@@ -675,7 +676,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     height: 1.15,
                   ),
                 ),
@@ -771,7 +772,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 9,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 1.2,
                 ),
               ),
@@ -783,14 +784,12 @@ class _LiveScreenState extends State<LiveScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            current.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          MarqueeText(
+            text: current.title,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 14,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               height: 1.2,
             ),
           ),
@@ -806,10 +805,8 @@ class _LiveScreenState extends State<LiveScreen> {
           ),
           if (next != null && next.title.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(
-              S.of(context).t('live.next', {'title': next.title}),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            MarqueeText(
+              text: S.of(context).t('live.next', {'title': next.title}),
               style: const TextStyle(color: Colors.white, fontSize: 11),
             ),
           ],
@@ -841,7 +838,6 @@ class _GroupTileState extends State<_GroupTile> {
 
   @override
   Widget build(BuildContext context) {
-    final highlighted = widget.selected || _focused;
     return TvFocus(
       autofocus: widget.autofocus,
       onActivate: widget.onTap,
@@ -869,34 +865,18 @@ class _GroupTileState extends State<_GroupTile> {
           child: Row(
             children: [
               Expanded(
-                child: Stack(
-                  children: [
-                    // Stroke (outline) for bold effect
-                    Text(
-                      widget.category.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        foreground: Paint()
-                          ..style = PaintingStyle.stroke
-                          ..strokeWidth = 1.2
-                          ..color = Colors.black,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    // Fill
-                    Text(
-                      widget.category.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _focused ? Colors.white : (Colors.white),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  widget.category.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: _focused || widget.selected
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                  ),
                 ),
               ),
               if (widget.category.count > 0)
@@ -904,7 +884,8 @@ class _GroupTileState extends State<_GroupTile> {
                   padding: const EdgeInsets.only(left: 10),
                   child: Text(
                     '${widget.category.count}',
-                    style: TextStyle(color: Colors.white, fontSize: 10.5),
+                    textScaler: TextScaler.noScaling,
+                    style: const TextStyle(color: Colors.white, fontSize: 10.5),
                   ),
                 ),
             ],
@@ -964,7 +945,8 @@ class _ChannelTileState extends State<_ChannelTile> {
                 width: 34,
                 child: Text(
                   widget.item.num > 0 ? '${widget.item.num}' : '',
-                  style: const TextStyle(color: Colors.white, fontSize: 11.5),
+                  textScaler: TextScaler.noScaling,
+                  style: const TextStyle(color: Colors.white, fontSize: 10.5),
                 ),
               ),
               const SizedBox(width: 8),
@@ -986,10 +968,13 @@ class _ChannelTileState extends State<_ChannelTile> {
                   widget.item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  textScaler: TextScaler.noScaling,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 14.5,
-                    fontWeight: highlighted ? FontWeight.w900 : FontWeight.w800,
+                    fontSize: 12.5,
+                    fontWeight: highlighted
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
                 ),
               ),
@@ -1047,7 +1032,7 @@ class _PreviewButtonState extends State<_PreviewButton> {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 14,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -1079,7 +1064,7 @@ class _PageButton extends StatelessWidget {
           style: const TextStyle(
             color: kAccent,
             fontSize: 10,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             letterSpacing: 0.3,
           ),
         ),

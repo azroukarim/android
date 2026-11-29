@@ -1,3 +1,17 @@
 # Universal APKs stay local: they are far too large for GitHub and the
 # in-app updater only uses the per-ABI splits.
 Streamplayer_*_universal.apk
+
+# Flutter/Dart build artifacts from the checked-in source tree
+.dart_tool/
+/build/
+/coverage/
+/android/.gradle/
+/android/build/
+/android/local.properties
+/android/app/debug/
+/android/app/profile/
+/android/app/release/
+*.log
+*.iml
+.idea/

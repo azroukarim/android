@@ -1,14 +1,16 @@
-# Streamplayer — build 5.3.85
+# Streamplayer — build 5.3.123
 
-APK de production pour Android TV / Google TV / Fire TV, téléphones et tablettes.
+APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
+tablettes et Windows Subsystem for Android (WSA). Le moteur VLC a été remplacé
+par FFmpeg/libmpv.
 
 ## Téléchargement
 
 | Fichier | Architecture |
 | --- | --- |
-| [`Streamplayer_v5.3.85_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.85_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
-| [`Streamplayer_v5.3.85_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.85_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
-| [`Streamplayer_v5.3.85_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.85_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.123_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.123_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.123_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.123_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.123_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.123_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -89,6 +91,19 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 **Device Key** du boîtier, avec des boutons **Copier** et un lien direct vers le
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.123
+
+- **FFmpeg/libmpv remplace VLC** : l'ancien moteur libVLC est retiré du code et
+  des APK (plus de `libvlc.so`). L'option « VLC » des réglages devient
+  « FFmpeg » et utilise le même noyau media_kit que MPV, sans écran noir lors
+  du changement de `format d image`.
+- **Spinner de buffering corrigé** sur VLC/FFmpeg et MPV : l'indicateur
+  disparaît dès que des images arrivent réellement, même si le moteur continue
+  d'annoncer « buffering ».
+- **Cible explicite des boîtiers TV, Android TV, Google TV et WSA** : les trois
+  APK (`arm32`, `arm64`, `x86_64`) et la page de téléchargement mentionnent
+  désormais ces plateformes.
 
 ## Nouveautés 5.3.85
 
