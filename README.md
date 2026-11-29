@@ -1,4 +1,4 @@
-# Streamplayer — build 5.3.123
+# Streamplayer — build 5.3.124
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 tablettes et Windows Subsystem for Android (WSA). Le moteur VLC a été remplacé
@@ -8,9 +8,9 @@ par FFmpeg/libmpv.
 
 | Fichier | Architecture |
 | --- | --- |
-| [`Streamplayer_v5.3.123_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.123_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
-| [`Streamplayer_v5.3.123_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.123_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
-| [`Streamplayer_v5.3.123_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.123_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.124_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.124_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.124_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.124_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.124_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.124_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -91,6 +91,10 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 **Device Key** du boîtier, avec des boutons **Copier** et un lien direct vers le
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.124
+
+- **Version de maintenance** : numéro porté à `5.3.124` (`versionCode 6748`) sans modification fonctionnelle. Le moteur FFmpeg/libmpv, la correction du spinner de buffering et la compatibilité boîtier TV / Android TV / Google TV / WSA de la 5.3.123 restent inchangés.
 
 ## Nouveautés 5.3.123
 
