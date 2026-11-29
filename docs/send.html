@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#070713" />
+  <title>Streamplayer — Envoyer une playlist</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">▶</span>
+        <span class="brand-text"><strong>Stream<span>player</span></strong><small>Envoi à distance</small></span>
+      </div>
+      <div class="header-actions">
+        <a href="index.html">Tableau de bord</a>
+        <a href="sends.html">Derniers envois</a>
+        <div id="userBox" class="muted" hidden>
+          <span id="userEmail"></span>
+          <button id="logout" class="ghost small" type="button">Déconnexion</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-card">
+      <section class="card">
+        <div class="eyebrow">Envoi à distance</div>
+        <h1>Envoyer une playlist à distance</h1>
+        <p class="hint">
+          Saisissez la MAC et la <strong>Clé appareil</strong> affichées dans
+          « Compte » sur le boîtier. La playlist sera importée automatiquement
+          au prochain démarrage de l’application.
+        </p>
+        <form id="remoteForm">
+          <div class="row">
+            <div>
+              <label for="remoteFingerprint">MAC / identifiant</label>
+              <input id="remoteFingerprint" placeholder="AA:BB:CC:DD:EE:FF" required />
+            </div>
+            <div>
+              <label for="remoteKey">Clé appareil (6 chiffres)</label>
+              <input id="remoteKey" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="925492" required />
+            </div>
+            <div>
+              <label for="remoteType">Type</label>
+              <select id="remoteType">
+                <option value="xtream">Xtream Codes</option>
+                <option value="m3u">Lien M3U</option>
+                <option value="stalker">MAG / Stalker</option>
+              </select>
+            </div>
+            <div>
+              <label for="remoteName">Nom (optionnel)</label>
+              <input id="remoteName" placeholder="Client, serveur…" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <div>
+              <label for="remoteUrl">URL M3U / serveur Xtream</label>
+              <input id="remoteUrl" placeholder="http://serveur:8080 ou lien get.php complet" required />
+            </div>
+            <div>
+              <label for="remoteUser">Utilisateur Xtream</label>
+              <input id="remoteUser" autocomplete="off" />
+            </div>
+            <div>
+              <label for="remotePass">Mot de passe Xtream</label>
+              <input id="remotePass" type="password" autocomplete="new-password" />
+            </div>
+            <div>
+              <label for="remoteMac">MAC MAG (Stalker)</label>
+              <input id="remoteMac" placeholder="00:1A:79:…" />
+            </div>
+          </div>
+          <div class="actions"><button class="primary" type="submit">Envoyer au boîtier</button></div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast"></div>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const SUPABASE_URL = "https://xcuihzyekoplwxoblpxv.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Dop7THLCuE0lLliWEyY9vg_MllGTnZ-";
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const $ = (id) => document.getElementById(id);
+    let toastTimer;
+
+    function toast(message, isError = false) {
+      const el = $("toast");
+      el.textContent = message;
+      el.className = isError ? "show err" : "show";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = ""; }, 3200);
+    }
+
+    async function sendRemote(event) {
+      event.preventDefault();
+      const fingerprint = $("remoteFingerprint").value.trim();
+      const key = $("remoteKey").value.trim();
+      const type = $("remoteType").value;
+      const url = $("remoteUrl").value.trim();
+      if (!fingerprint || !/^[0-9]{6}$/.test(key)) {
+        return toast("MAC et clé appareil (6 chiffres) obligatoires", true);
+      }
+      if (!url) return toast("URL / serveur obligatoire", true);
+
+      const { error } = await supabase.from("remote_playlists").insert({
+        device_fingerprint: fingerprint,
+        device_key: key,
+        type,
+        name: $("remoteName").value.trim(),
+        url,
+        username: $("remoteUser").value.trim(),
+        password: $("remotePass").value,
+        mac: $("remoteMac").value.trim(),
+        is_active: true,
+      });
+      if (error) return toast("Envoi impossible : " + error.message, true);
+      $("remoteForm").reset();
+      toast("Playlist envoyée — le boîtier l’importera au prochain démarrage");
+    }
+
+    $("remoteForm").addEventListener("submit", sendRemote);
+    $("logout").addEventListener("click", async () => {
+      await supabase.auth.signOut();
+      location.replace("index.html");
+    });
+
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      location.replace("index.html?next=" + encodeURIComponent("send.html"));
+    } else {
+      $("userBox").hidden = false;
+      $("userEmail").textContent = data.session.user.email ?? "";
+    }
+  </script>
+</body>
+</html>

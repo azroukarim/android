@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#070713" />
+  <title>Streamplayer — Derniers envois</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">▶</span>
+        <span class="brand-text"><strong>Stream<span>player</span></strong><small>Historique des envois</small></span>
+      </div>
+      <div class="header-actions">
+        <a href="index.html">Tableau de bord</a>
+        <a class="accent" href="send.html">Envoyer une playlist</a>
+        <div id="userBox" class="muted" hidden>
+          <span id="userEmail"></span>
+          <button id="logout" class="ghost small" type="button">Déconnexion</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="toolbar">
+          <h1 style="margin:0;flex:1 1 260px">Derniers envois</h1>
+          <button id="remoteRefresh" class="ghost" type="button">Actualiser</button>
+        </div>
+        <p class="hint">
+          Les 25 dernières playlists envoyées aux boîtiers. Un envoi reste en
+          attente jusqu’à ce que le boîtier le récupère au démarrage ou via
+          « Compte → Recevoir une playlist ».
+        </p>
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Boîtier</th>
+                <th>Clé</th>
+                <th>Type</th>
+                <th>Nom</th>
+                <th>État</th>
+                <th>Envoyé le</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="remoteRows"></tbody>
+          </table>
+          <div id="remoteEmpty" class="empty" hidden>Aucun envoi pour le moment.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast"></div>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const SUPABASE_URL = "https://xcuihzyekoplwxoblpxv.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Dop7THLCuE0lLliWEyY9vg_MllGTnZ-";
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const $ = (id) => document.getElementById(id);
+    let remotes = [];
+    let toastTimer;
+
+    function toast(message, isError = false) {
+      const el = $("toast");
+      el.textContent = message;
+      el.className = isError ? "show err" : "show";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = ""; }, 3200);
+    }
+
+    function fmtDate(value) {
+      if (!value) return "—";
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return value;
+      return d.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    }
+
+    function remoteState(row) {
+      if (row.delivered_at) return "Livrée";
+      if (row.is_active) return "En attente";
+      return "Désactivée";
+    }
+
+    function renderRemote() {
+      $("remoteEmpty").hidden = remotes.length > 0;
+      const rows = $("remoteRows");
+      rows.replaceChildren();
+      for (const item of remotes) {
+        const tr = document.createElement("tr");
+
+        const fp = document.createElement("td");
+        fp.className = "mono";
+        fp.dataset.label = "Boîtier";
+        fp.textContent = item.device_fingerprint;
+
+        const key = document.createElement("td");
+        key.className = "mono";
+        key.dataset.label = "Clé";
+        key.textContent = item.device_key;
+
+        const type = document.createElement("td");
+        type.dataset.label = "Type";
+        type.textContent = String(item.type || "").toUpperCase();
+
+        const name = document.createElement("td");
+        name.dataset.label = "Nom";
+        name.textContent = item.name || "—";
+
+        const state = document.createElement("td");
+        state.dataset.label = "État";
+        const badge = document.createElement("span");
+        badge.className = "badge " + (item.delivered_at ? "on" : "exp");
+        badge.textContent = remoteState(item);
+        state.appendChild(badge);
+
+        const created = document.createElement("td");
+        created.className = "mono";
+        created.dataset.label = "Envoyé le";
+        created.textContent = fmtDate(item.created_at);
+
+        const actions = document.createElement("td");
+        actions.dataset.label = "Actions";
+        actions.className = "actions";
+
+        const toggle = document.createElement("button");
+        toggle.className = "small " + (item.is_active ? "ghost" : "primary");
+        toggle.textContent = item.is_active ? "Désactiver" : "Activer";
+        toggle.addEventListener("click", () => toggleRemote(item));
+
+        const resend = document.createElement("button");
+        resend.className = "small ghost";
+        resend.textContent = "Renvoyer";
+        resend.addEventListener("click", () => resendRemote(item));
+
+        const remove = document.createElement("button");
+        remove.className = "small ghost";
+        remove.textContent = "Supprimer";
+        remove.addEventListener("click", () => removeRemote(item));
+
+        actions.append(toggle, resend, remove);
+        tr.append(fp, key, type, name, state, created, actions);
+        rows.appendChild(tr);
+      }
+    }
+
+    async function loadRemote() {
+      const { data, error } = await supabase
+        .from("remote_playlists")
+        .select("id, device_fingerprint, device_key, type, name, url, is_active, created_at, delivered_at")
+        .order("created_at", { ascending: false })
+        .limit(25);
+      if (error) {
+        remotes = [];
+        renderRemote();
+        $("remoteEmpty").hidden = false;
+        $("remoteEmpty").textContent =
+          "Table absente : exécutez docs/REMOTE_PLAYLISTS.sql dans Supabase.";
+        return;
+      }
+      remotes = data ?? [];
+      $("remoteEmpty").textContent = "Aucun envoi pour le moment.";
+      renderRemote();
+    }
+
+    async function toggleRemote(item) {
+      const { error } = await supabase
+        .from("remote_playlists")
+        .update({ is_active: !item.is_active })
+        .eq("id", item.id);
+      if (error) return toast("Modification impossible : " + error.message, true);
+      await loadRemote();
+    }
+
+    async function resendRemote(item) {
+      const { error } = await supabase
+        .from("remote_playlists")
+        .update({ delivered_at: null, is_active: true })
+        .eq("id", item.id);
+      if (error) return toast("Renvoi impossible : " + error.message, true);
+      toast("Sera livrée au prochain démarrage du boîtier");
+      await loadRemote();
+    }
+
+    async function removeRemote(item) {
+      if (!confirm("Supprimer cet envoi pour " + item.device_fingerprint + " ?")) return;
+      const { error } = await supabase.from("remote_playlists").delete().eq("id", item.id);
+      if (error) return toast("Suppression impossible : " + error.message, true);
+      await loadRemote();
+    }
+
+    $("remoteRefresh").addEventListener("click", loadRemote);
+    $("logout").addEventListener("click", async () => {
+      await supabase.auth.signOut();
+      location.replace("index.html");
+    });
+
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      location.replace("index.html?next=" + encodeURIComponent("sends.html"));
+    } else {
+      $("userBox").hidden = false;
+      $("userEmail").textContent = data.session.user.email ?? "";
+      await loadRemote();
+    }
+  </script>
+</body>
+</html>

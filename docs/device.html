@@ -133,15 +133,15 @@
     .identity b { color: var(--cyan); font-size: 14px; }
     .masked { filter: blur(5px); user-select: none; }
 
-    /* Barre supérieure : bouton d'envoi à gauche, logo Streamplayer à droite. */
+    /* Barre supérieure : uniquement le logo Streamplayer, aligné à droite. */
     .topbar {
       position: sticky; top: 0; z-index: 30;
-      display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px;
+      display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 14px;
       max-width: 1080px; margin: 0 auto 26px; padding: 11px 16px;
-      border: 1px solid rgba(255, 255, 255, .14); border-radius: 16px;
-      background: linear-gradient(135deg, rgba(18, 17, 30, .94), rgba(28, 26, 43, .90));
+      border: 1px solid rgba(89, 224, 255, .30); border-radius: 16px;
+      background: linear-gradient(135deg, var(--tile-top) 0%, #7a1420 48%, var(--tile-bottom) 100%);
       backdrop-filter: blur(14px);
-      box-shadow: 0 18px 42px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .10);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .20);
     }
     .topbar-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
     .topbar-brand .brand-mark {
@@ -150,13 +150,14 @@
     }
     .topbar-brand .brand-name { font-size: 19px; font-weight: 800; letter-spacing: .2px; white-space: nowrap; }
     .topbar-brand .brand-name span { color: var(--cyan); }
-    .topbar-action {
+    .send-entry { justify-content: center; margin-top: 14px; }
+    .send-entry button {
       display: inline-flex; align-items: center; gap: 9px; padding: 10px 14px; font-size: 13px;
       border-color: rgba(89, 224, 255, .42);
       background: linear-gradient(135deg, rgba(89, 224, 255, .16), rgba(108, 92, 231, .22));
       color: #e9fbff;
     }
-    .topbar-action svg {
+    .send-entry svg {
       width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
       stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
     }
@@ -193,8 +194,8 @@
       .card { padding: 18px 15px; }
       .brand strong { font-size: 25px; }
       .topbar { gap: 8px; padding: 10px 12px; }
-      .topbar-action { padding: 9px 10px; font-size: 11px; gap: 6px; }
-      .topbar-action svg { width: 15px; height: 15px; }
+      .send-entry button { padding: 9px 10px; font-size: 11px; gap: 6px; }
+      .send-entry svg { width: 15px; height: 15px; }
       .topbar-brand { gap: 7px; }
       .topbar-brand .brand-mark { width: 32px; height: 32px; font-size: 13px; }
       .topbar-brand .brand-name { font-size: 16px; }
@@ -211,10 +212,6 @@
 <body>
 <div class="wrap">
   <header class="topbar">
-    <button class="topbar-action" id="openSend" type="button" title="Envoyer une playlist à distance">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8 21 3Z"/></svg>
-      <span>Envoyer une playlist à distance</span>
-    </button>
     <a class="topbar-brand" href="device.html" aria-label="Streamplayer — Portail du boîtier">
       <span class="brand-mark" aria-hidden="true">▶</span>
       <span class="brand-name">Stream<span>player</span></span>
@@ -268,6 +265,12 @@
         est appliquée au prochain démarrage de l’application (ou via
         « Compte → Recevoir une playlist »).
       </p>
+      <div class="actions send-entry">
+        <button id="openSend" type="button" title="Envoyer une playlist à distance">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8 21 3Z"/></svg>
+          <span>Envoyer une playlist à distance</span>
+        </button>
+      </div>
     </div>
 
     <section class="card" id="keyCard">
