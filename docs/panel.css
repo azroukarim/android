@@ -129,6 +129,19 @@
       background: linear-gradient(135deg, rgba(89, 224, 255, .20), rgba(108, 92, 231, .24));
       box-shadow: 0 0 0 1px rgba(89, 224, 255, .30);
     }
+    .icon-btn.with-label {
+      display: inline-flex; justify-content: center; gap: 8px;
+      width: auto; height: 30px; padding: 0 10px;
+    }
+    .icon-btn:disabled { opacity: .35; cursor: not-allowed; transform: none; filter: none; }
+    .table-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap; margin-top: 14px; padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, .14);
+    }
+    .table-footer #pageInfo { font-size: 12.5px; }
+    .pager { display: flex; align-items: center; gap: 8px; }
+    .pager #pageIndex { min-width: 58px; font-size: 12.5px; color: var(--cyan-2); }
     .row-menu {
       position: fixed; z-index: 100; min-width: 200px; padding: 6px;
       border: 1px solid rgba(89, 224, 255, .30); border-radius: 12px;
@@ -142,6 +155,10 @@
       font-weight: 600; text-align: left;
     }
     .row-menu button:hover { background: rgba(255, 255, 255, .12); transform: none; filter: none; }
+    .row-menu button[aria-current="true"] {
+      color: var(--cyan-2); background: rgba(89, 224, 255, .16);
+      box-shadow: inset 0 0 0 1px rgba(89, 224, 255, .30);
+    }
     .row-menu button.danger { color: #ffd6dc; }
     .row-menu .menu-sep { height: 1px; margin: 5px 4px; background: rgba(255, 255, 255, .16); }
     .row-menu .menu-title {

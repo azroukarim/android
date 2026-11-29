@@ -120,6 +120,25 @@
           </table>
           <div id="empty" class="empty" hidden>Aucun boîtier pour le moment.</div>
         </div>
+        <div class="table-footer">
+          <button id="pageSizeBtn" class="ghost small icon-btn with-label" type="button"
+                  data-row-menu="page-size" aria-label="Nombre de lignes par page" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 12h10M7 15h10"/>
+            </svg>
+            <span id="pageSizeValue">10 / page</span>
+          </button>
+          <div id="pageInfo" class="muted" aria-live="polite"></div>
+          <div class="pager">
+            <button id="prevPage" class="ghost small icon-btn" type="button" aria-label="Page précédente" title="Page précédente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <span id="pageIndex" class="mono">1 / 1</span>
+            <button id="nextPage" class="ghost small icon-btn" type="button" aria-label="Page suivante" title="Page suivante">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
       </div>
     </main>
   </div>
@@ -169,8 +188,15 @@
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
     const $ = (id) => document.getElementById(id);
+    const PAGE_SIZES = [10, 50, 100, 500, 1000];
+    let pageSize = 10;
+    let page = 1;
     let licenses = [];
     let toastTimer;
+    try {
+      const savedSize = Number(localStorage.getItem("streamplayerPageSize"));
+      if (PAGE_SIZES.includes(savedSize)) pageSize = savedSize;
+    } catch (_) {}
 
     function toast(message, isError = false) {
       const el = $("toast");
@@ -378,6 +404,7 @@
         item.type = "button";
         item.className = entry.danger ? "danger" : "";
         item.textContent = entry.label;
+        if (entry.current) item.setAttribute("aria-current", "true");
         item.addEventListener("click", () => {
           closeMenus();
           entry.action();
@@ -387,7 +414,8 @@
       document.body.appendChild(menu);
 
       const rect = button.getBoundingClientRect();
-      menu.style.top = `${rect.bottom + 6}px`;
+      const top = Math.min(rect.bottom + 6, Math.max(8, window.innerHeight - menu.offsetHeight - 8));
+      menu.style.top = `${top}px`;
       menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8))}px`;
       button.setAttribute("aria-expanded", "true");
       openMenuButton = button;
@@ -422,10 +450,15 @@
       $("statOff").textContent = String(licenses.filter((i) => statusOf(i) !== "on").length);
       $("empty").hidden = visible.length > 0;
 
+      const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
+      page = Math.min(Math.max(1, page), pageCount);
+      const pageStart = (page - 1) * pageSize;
+      const pageItems = visible.slice(pageStart, pageStart + pageSize);
+
       const rows = $("rows");
       rows.replaceChildren();
 
-      for (const item of visible) {
+      for (const item of pageItems) {
         const tr = document.createElement("tr");
         const status = statusOf(item);
 
@@ -515,6 +548,14 @@
         tr.append(fp, st, act, exp, notes, actions);
         rows.appendChild(tr);
       }
+
+      const first = visible.length ? pageStart + 1 : 0;
+      const last = Math.min(pageStart + pageSize, visible.length);
+      $("pageSizeValue").textContent = `${pageSize} / page`;
+      $("pageInfo").textContent = `Affichage ${first}–${last} sur ${visible.length}`;
+      $("pageIndex").textContent = `${page} / ${pageCount}`;
+      $("prevPage").disabled = page <= 1;
+      $("nextPage").disabled = page >= pageCount;
     }
 
     async function openDevicePortal(item) {
@@ -651,8 +692,28 @@
       updateExpiryHint(input, hint);
     }
     $("refresh").addEventListener("click", load);
-    $("search").addEventListener("input", render);
-    $("filter").addEventListener("change", render);
+    $("search").addEventListener("input", () => { page = 1; render(); });
+    $("filter").addEventListener("change", () => { page = 1; render(); });
+    $("pageSizeBtn").addEventListener("click", () => openRowMenu($("pageSizeBtn"), [
+      { title: "Lignes par page" },
+      ...PAGE_SIZES.map((size) => ({
+        label: `${size} / page`,
+        current: size === pageSize,
+        action: () => {
+          pageSize = size;
+          page = 1;
+          try { localStorage.setItem("streamplayerPageSize", String(size)); } catch (_) {}
+          render();
+        },
+      })),
+    ]));
+    $("prevPage").addEventListener("click", () => {
+      if (page > 1) { page -= 1; render(); }
+    });
+    $("nextPage").addEventListener("click", () => {
+      page += 1;
+      render();
+    });
 
     const { data } = await supabase.auth.getSession();
     if (data.session) {
