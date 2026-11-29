@@ -51,25 +51,25 @@
                 <option value="stalker">MAG / Stalker</option>
               </select>
             </div>
-            <div>
-              <label for="remoteName">Nom (optionnel)</label>
+            <div id="remoteNameField">
+              <label for="remoteName" id="remoteNameLabel">Nom (optionnel)</label>
               <input id="remoteName" placeholder="Client, serveur…" />
             </div>
           </div>
           <div class="row" style="margin-top:12px">
-            <div>
-              <label for="remoteUrl">URL M3U / serveur Xtream</label>
-              <input id="remoteUrl" placeholder="http://serveur:8080 ou lien get.php complet" required />
+            <div id="remoteUrlField">
+              <label for="remoteUrl" id="remoteUrlLabel">URL du serveur Xtream</label>
+              <input id="remoteUrl" placeholder="http://serveur:8080" required />
             </div>
-            <div>
+            <div id="remoteUserField">
               <label for="remoteUser">Utilisateur Xtream</label>
               <input id="remoteUser" autocomplete="off" />
             </div>
-            <div>
+            <div id="remotePassField">
               <label for="remotePass">Mot de passe Xtream</label>
               <input id="remotePass" type="password" autocomplete="new-password" />
             </div>
-            <div>
+            <div id="remoteMacField">
               <label for="remoteMac">MAC MAG (Stalker)</label>
               <input id="remoteMac" placeholder="00:1A:79:…" />
             </div>
@@ -99,6 +99,30 @@
       toastTimer = setTimeout(() => { el.className = ""; }, 3200);
     }
 
+    function syncFields() {
+      const type = $("remoteType").value;
+      const isXtream = type === "xtream";
+      const isStalker = type === "stalker";
+      const isM3u = type === "m3u";
+
+      $("remoteUserField").hidden = !isXtream;
+      $("remotePassField").hidden = !isXtream;
+      $("remoteMacField").hidden = !isStalker;
+      if (!isXtream) {
+        $("remoteUser").value = "";
+        $("remotePass").value = "";
+      }
+      if (!isStalker) $("remoteMac").value = "";
+
+      $("remoteNameLabel").textContent = isStalker ? "LE NOM" : "Nom (optionnel)";
+      $("remoteUrlLabel").textContent = isStalker
+        ? "URL du portail MAG"
+        : isM3u ? "Lien complet de la playlist M3U" : "URL du serveur Xtream";
+      $("remoteUrl").placeholder = isStalker
+        ? "http://serveur:port/c/"
+        : isM3u ? "http://serveur/playlist.m3u8" : "http://serveur:8080";
+    }
+
     async function sendRemote(event) {
       event.preventDefault();
       const fingerprint = $("remoteFingerprint").value.trim();
@@ -109,6 +133,9 @@
         return toast("MAC et clé appareil (6 chiffres) obligatoires", true);
       }
       if (!url) return toast("URL / serveur obligatoire", true);
+      if (type === "stalker" && !$("remoteMac").value.trim()) {
+        return toast("MAC MAG obligatoire", true);
+      }
 
       const { error } = await supabase.from("remote_playlists").insert({
         device_fingerprint: fingerprint,
@@ -123,10 +150,13 @@
       });
       if (error) return toast("Envoi impossible : " + error.message, true);
       $("remoteForm").reset();
+      syncFields();
       toast("Playlist envoyée — le boîtier l’importera au prochain démarrage");
     }
 
+    $("remoteType").addEventListener("change", syncFields);
     $("remoteForm").addEventListener("submit", sendRemote);
+    syncFields();
     $("logout").addEventListener("click", async () => {
       await supabase.auth.signOut();
       location.replace("index.html");

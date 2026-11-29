@@ -31,9 +31,10 @@
           <button id="remoteRefresh" class="ghost" type="button">Actualiser</button>
         </div>
         <p class="hint">
-          Les 25 dernières playlists envoyées aux boîtiers. Un envoi reste en
-          attente jusqu’à ce que le boîtier le récupère au démarrage ou via
-          « Compte → Recevoir une playlist ».
+          Les 25 dernières playlists envoyées aux boîtiers. Un envoi passe
+          <strong>Livrée</strong> dès que l’application l’a reçu, puis
+          disparaît automatiquement 7 jours plus tard. Les envois en attente
+          restent affichés jusqu’à leur réception.
         </p>
         <div style="overflow:auto">
           <table>
@@ -50,7 +51,7 @@
             </thead>
             <tbody id="remoteRows"></tbody>
           </table>
-          <div id="remoteEmpty" class="empty" hidden>Aucun envoi pour le moment.</div>
+          <div id="remoteEmpty" class="empty" hidden>Aucun envoi récent.</div>
         </div>
       </section>
     </main>
@@ -67,6 +68,8 @@
     const $ = (id) => document.getElementById(id);
     let remotes = [];
     let toastTimer;
+    // A delivered server stays visible for one week, then leaves this page.
+    const DELIVERED_HIDE_MS = 7 * 24 * 60 * 60 * 1000;
 
     function toast(message, isError = false) {
       const el = $("toast");
@@ -165,8 +168,13 @@
           "Table absente : exécutez docs/REMOTE_PLAYLISTS.sql dans Supabase.";
         return;
       }
-      remotes = data ?? [];
-      $("remoteEmpty").textContent = "Aucun envoi pour le moment.";
+      const cutoff = Date.now() - DELIVERED_HIDE_MS;
+      remotes = (data ?? []).filter((item) => {
+        if (!item.delivered_at) return true;
+        const delivered = new Date(item.delivered_at).getTime();
+        return Number.isNaN(delivered) || delivered >= cutoff;
+      });
+      $("remoteEmpty").textContent = "Aucun envoi récent.";
       renderRemote();
     }
 
