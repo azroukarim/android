@@ -66,10 +66,12 @@ class PlaybackService {
       'demuxer-readahead-secs': '2',
       'demuxer-max-bytes': '33554432',
       'demuxer-max-back-bytes': '16777216',
-      // 0 lets libavformat use its own default (≈5 s), which is enough to
-      // detect the total duration of many series episodes. Forcing 1 s made
-      // startup faster but left the duration at --:-- for some containers.
-      'demuxer-lavf-analyzeduration': '0',
+      // Set once, before any video output exists. Calling
+      // mpv_set_property_string for this option while another stream is still
+      // playing blocks the main isolate on WSA and freezes the app (ANR).
+      // 5 s is libavformat's own default: enough to detect VOD duration while
+      // keeping live zapping acceptable.
+      'demuxer-lavf-analyzeduration': '5',
       'network-timeout': '15',
       // Hardware decode first (MediaCodec on this Amlogic box). "auto-safe"
       // deliberately rejects several MediaCodec paths, so 4K/10-bit HEVC
@@ -98,20 +100,12 @@ class PlaybackService {
   }
 
   /// Opens [url] with the given audio state.
+  ///
+  /// No mpv property is changed here: every option is applied once by [_tune]
+  /// before playback starts. Changing a property on the main isolate while a
+  /// WSA video output is active deadlocks libmpv and freezes the UI.
   Future<void> open(String url, {bool muted = false}) async {
     await (_tuned ?? Future<void>.value());
-    // Give VOD streams a larger analysis window so mpv can detect their total
-    // duration; keep live streams snappy.
-    final platform = player.platform;
-    if (platform is NativePlayer) {
-      final vod = !url.contains('/live/');
-      try {
-        await platform.setProperty(
-          'demuxer-lavf-analyzeduration',
-          vod ? '10' : '1',
-        );
-      } catch (_) {}
-    }
     await player.setVolume(muted ? 0 : 100);
     await player.open(Media(url));
   }
