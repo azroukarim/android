@@ -1,4 +1,4 @@
-﻿# Streamplayer — build 5.3.124
+﻿# Streamplayer — build 5.3.125
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 tablettes et Windows Subsystem for Android (WSA). Le moteur VLC a été remplacé
@@ -91,6 +91,14 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 **Device Key** du boîtier, avec des boutons **Copier** et un lien direct vers le
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.125
+
+- **WSA : plus de gel à l'ouverture d'une chaîne** : `demuxer-lavf-analyzeduration`
+  est maintenant appliqué une seule fois à l'initialisation de libmpv. Le
+  modifier pendant qu'une vidéo est déjà ouverte bloquait le thread principal
+  (`mpv_set_property_string`) sous Windows Subsystem for Android et provoquait
+  un ANR. Le moteur FFmpeg/libmpv et les autres plateformes sont inchangés.
 
 ## Nouveautés 5.3.124
 
