@@ -1,18 +1,18 @@
-﻿{
+{
     "files":  {
                   "x86_64":  {
-                                 "sha256":  "7e98c02fe8fb6a8fb00b93d7230f6f2afdf8437c8ee916d8ab099b2b7fe66472",
-                                 "name":  "Streamplayer_v5.3.125_x86_64.apk"
+                                 "sha256":  "2db49f9f495e791b110eacd41f8ae4cccf7c6278de1cb9f0c28d49acbf7988c0",
+                                 "name":  "Streamplayer_v5.3.126_x86_64.apk"
                              },
                   "arm64-v8a":  {
-                                    "sha256":  "436aa8c119e7365e698dd4241870a331debc25877c6a3b82abfca9b0ea602305",
-                                    "name":  "Streamplayer_v5.3.125_arm64.apk"
+                                    "sha256":  "bb887f1182a8eeb75e181365dce216324711fcce719719ba20f44b5d573a8c27",
+                                    "name":  "Streamplayer_v5.3.126_arm64.apk"
                                 },
                   "armeabi-v7a":  {
-                                      "sha256":  "bfe91b1eff5cb0ece93e7a9724b0bcda8f0441ca1e103e778997ff304015e5fe",
-                                      "name":  "Streamplayer_v5.3.125_arm32.apk"
+                                      "sha256":  "d1725153062a397643ece90c939a1087c1d49f5c8d93da44eb8d6fd19a5553c4",
+                                      "name":  "Streamplayer_v5.3.126_arm32.apk"
                                   }
               },
-    "version":  "5.3.125",
-    "notes":  "Correction du gel sur WSA : la fenetre d\u0027analyse du demultiplexeur est desormais definie une seule fois a l\u0027initialisation de libmpv, plus modifiee pendant la lecture. Cela supprime le ANR lors de l\u0027ouverture d\u0027une chaine sous Windows Subsystem for Android. Les autres plateformes gardent le moteur FFmpeg/libmpv de la 5.3.123."
+    "version":  "5.3.126",
+    "notes":  "Version 5.3.126 : corrige le packaging des APK. Les fichiers publies sous 5.3.125 etaient en realite des builds 5.3.123 (versionCode 7747/8747/10747), ce qui bloquait la mise a jour sur telephone et TV Box. Les nouvelles archives sont de vrais builds 5.3.126 avec des versionCode superieurs, et elles conservent la correction WSA qui evite le gel a l\u0027ouverture d\u0027une chaine."
 }
