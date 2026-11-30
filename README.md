@@ -1,4 +1,4 @@
-# Streamplayer — build 5.3.125
+# Streamplayer — build 5.3.126
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 tablettes et Windows Subsystem for Android (WSA). Le moteur VLC a été remplacé
@@ -91,6 +91,17 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 **Device Key** du boîtier, avec des boutons **Copier** et un lien direct vers le
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.126
+
+- **Installation corrigée sur téléphone et TV Box** : les APK publiés sous
+  `5.3.125` étaient en réalité des builds `5.3.123` avec des `versionCode`
+  supérieurs (7747 / 8747 / 10747). Android refusait donc la mise à jour.
+  Les APK `5.3.126` sont de vrais builds de cette version, avec des
+  `versionCode` plus élevés.
+- **Correction WSA conservée** : la fenêtre d'analyse du démultiplexeur est
+  appliquée une seule fois à l'initialisation de libmpv, ce qui évite le gel
+  et l'ANR à l'ouverture d'une chaîne sous Windows Subsystem for Android.
 
 ## Nouveautés 5.3.125
 
