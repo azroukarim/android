@@ -510,28 +510,17 @@ class MpvPlayerEngine implements AppPlayerEngine {
 
   @override
   Future<void> open(String url) async {
+    // Never write an mpv property here: on WSA mpv_set_property_string blocks
+    // as soon as a video output is active, which froze the UI (ANR) when the
+    // user opened a channel or zapped. The Flutter Video widget already
+    // applies the selected fit, and mpv's panscan/video-aspect-override
+    // defaults are the neutral values we used to write.
     await PlaybackService.I.open(url);
-    await _applyScreenMode();
   }
 
   @override
   Future<void> setScreenMode(ScreenMode mode) async {
     _mode.value = mode;
-    await _applyScreenMode();
-  }
-
-  Future<void> _applyScreenMode() async {
-    final platform = _player.platform;
-    if (platform is! mk.NativePlayer) return;
-    try {
-      // Keep the native surface neutral; Flutter's Video widget applies the
-      // selected fit. This avoids double letterboxing that prevented PLEIN
-      // from filling the screen.
-      await platform.setProperty('panscan', '0');
-      await platform.setProperty('video-aspect-override', 'no');
-    } catch (_) {
-      // Some mpv builds may not expose one of these properties.
-    }
   }
 
   @override

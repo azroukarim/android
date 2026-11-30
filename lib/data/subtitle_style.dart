@@ -126,17 +126,18 @@ class SubtitleStyleService {
     final platform = player.platform;
     if (platform is! NativePlayer) return;
     final style = settings.value;
+    Future<void> set(String key, String value) async {
+      await platform.setProperty(key, value);
+    }
+
     try {
-      await platform.setProperty('sub-font-size', '${style.fontSize.round()}');
-      await platform.setProperty('sub-color', style.textHex);
-      await platform.setProperty('sub-border-color', style.outlineHex);
-      await platform.setProperty(
-        'sub-border-size',
-        style.outlineSize.toStringAsFixed(1),
-      );
-      await platform.setProperty('sub-shadow-offset', '0');
-      await platform.setProperty('sub-back-color', style.backgroundHex);
-      await platform.setProperty(
+      await set('sub-font-size', '${style.fontSize.round()}');
+      await set('sub-color', style.textHex);
+      await set('sub-border-color', style.outlineHex);
+      await set('sub-border-size', style.outlineSize.toStringAsFixed(1));
+      await set('sub-shadow-offset', '0');
+      await set('sub-back-color', style.backgroundHex);
+      await set(
         'sub-border-style',
         style.hasBackground ? 'background-box' : 'outline-and-shadow',
       );
@@ -145,10 +146,10 @@ class SubtitleStyleService {
       // bottom of the screen. It also falls inside the black band that
       // 2.35/2.39 movies carry at the bottom of a 16:9 frame. 85 keeps the
       // subtitle band over the picture, above those bands.
-      await platform.setProperty('sub-pos', '85');
+      await set('sub-pos', '85');
       // Keep the user's colours even for subtitles that ship their own ASS
       // styling (positioning is preserved, colours and size are forced).
-      await platform.setProperty('sub-ass-override', 'force');
+      await set('sub-ass-override', 'force');
     } catch (_) {
       // Styling must never break playback.
     }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -19,6 +21,34 @@ class PlaybackService {
   Player? _player;
   VideoController? _controller;
   Future<void>? _tuned;
+
+  /// Cached ABI probe result: true on x86/x86_64 Android hosts, where
+  /// MediaCodec cannot render into the video surface (see [_tune]).
+  static bool? _softwareDecodeOnly;
+
+  /// Reads the ABI of the Android host. Kept dependency-free (no extra plugin)
+  /// because it only runs once, before the first stream is opened.
+  static Future<bool> _probeSoftwareDecode() async {
+    // /proc/cpuinfo is world-readable and already names the host CPU.
+    try {
+      final cpuInfo = await File('/proc/cpuinfo').readAsString();
+      if (cpuInfo.contains('x86') ||
+          cpuInfo.contains('AuthenticAMD') ||
+          cpuInfo.contains('GenuineIntel')) {
+        return true;
+      }
+      return false;
+    } catch (_) {
+      // Sandboxed process: fall back to the property probe below.
+    }
+    try {
+      final result = await Process.run('getprop', ['ro.product.cpu.abi']);
+      return '${result.stdout}'.trim().startsWith('x86');
+    } catch (_) {
+      // If the probe is unavailable, keep the historical hardware path.
+      return false;
+    }
+  }
 
   /// True while the full-screen player is on top of the Live screen. The Mini
   /// TV stops rendering its Video widget then, otherwise two Video widgets
@@ -57,7 +87,9 @@ class PlaybackService {
   Future<void> _tune(Player player) async {
     final platform = player.platform;
     if (platform is! NativePlayer) return;
-    const properties = <String, String>{
+    final softwareDecode =
+        _softwareDecodeOnly ??= await _probeSoftwareDecode();
+    final properties = <String, String>{
       'cache': 'yes',
       'cache-on-disk': 'no',
       // A few seconds of network cache keeps live streams smooth when the
@@ -78,7 +110,12 @@ class PlaybackService {
       // silently fell back to software and crawled. "auto" keeps the same
       // fallback but actually allows the box's decoders. The stereo downmix
       // below is untouched, so MAG/Stalker audio is unaffected.
-      'hwdec': 'auto',
+      // On x86/x86_64 Android hosts (WSA, emulators, x86 Chromebooks) the only
+      // codec is the Latte/OMX software bridge, which cannot feed a surface:
+      // it logs "setPortMode on output to DynamicANWBuffer failed" and libmpv
+      // retries forever without producing a frame, leaving a black screen and
+      // a frozen UI. Those hosts must decode inside libavcodec instead.
+      'hwdec': softwareDecode ? 'no' : 'auto',
       'vd-lavc-threads': '6',
       // Many MAG/Stalker channels carry 5.1 AC3/E-AC3 audio. Several TV boxes
       // open a 5.1 AudioTrack but output silence (HDMI stereo / no passthrough).
