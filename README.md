@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.127
+# Streamplayer - build 5.3.128
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.127_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.127_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.128_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.128_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.127_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.127_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.128_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.128_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.127_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.127_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.128_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.128_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -136,31 +136,21 @@ portail isolé. La même paire apparaît dans l'application, à côté du QR cod
 
 dans **Changer la liste → QR / gestion Web**.
 
-## Nouveautés 5.3.127
+## Nouveautés 5.3.128
 
-- **WSA et émulateurs x86 : les chaînes s'ouvrent enfin.** Le décodeur
-
-  MediaCodec fourni par Windows Subsystem for Android (Latte/OMX) ne peut pas
-
-  alimenter la surface vidéo (`setPortMode on output to DynamicANWBuffer
-
-  failed`). libmpv bouclait donc sans produire la moindre image : écran noir,
-
-  interface figée et ANR dès le premier appui sur une chaîne, puis plus aucune
-
-  réaction aux appuis suivants. Les hôtes x86 décodent maintenant en logiciel
-
-  (libavcodec), ce qui rend l'image et l'interface fluides.
-
-- **Aucun changement pour les téléphones et TV Box ARM** : le décodage
-
-  matériel (MediaCodec) reste la valeur par défaut.
-
-- L'application ne modifie plus aucune propriété mpv pendant l'ouverture d'un
-
-  flux (`panscan`, `video-aspect-override`, mode d'écran), ce qui supprime le
-
-  second blocage observé sur WSA.
+- **L'interface ne se fige plus au démarrage.** Le catalogue complet (chaînes,
+  films, séries) était décodé sur le fil principal : avec une grosse playlist
+  Xtream (jusqu'à 90 Mo de JSON et plus de 200 000 films), l'écran restait
+  bloqué plusieurs secondes et aucun appui ne répondait jusqu'à la fin du
+  chargement. Le décodage et la conversion des éléments se font maintenant dans
+  un isolate en arrière-plan, pour Xtream comme pour les portails MAG/MAC.
+  L'actualisation continue en tâche de fond, l'indicateur reste dans l'en-tête
+  et l'application répond immédiatement.
+- **Écran d'attente « En direct ».** Pendant l'actualisation, toucher la tuile
+  « En direct » affiche un logo animé qui désactive tous les boutons jusqu'à la
+  fin de la mise à jour des chaînes, puis la liste des bouquets s'ouvre
+  automatiquement.
+- **Nom de l'application en haut à gauche** de l'écran d'accueil.
 
 ## Nouveautés 5.3.126
 

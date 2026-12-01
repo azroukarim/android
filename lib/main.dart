@@ -77,10 +77,20 @@ Future<void> main() async {
   // Restore the last active playlist in the background: first frame is shown
   // immediately, then its account is checked and sections are prefetched.
   unawaited(() async {
-    await Repository.I.quickRefresh();
-    // "On every app start" also refreshes the catalogue and the Nouveautés
-    // bouquet. The other modes check their own timer inside runIfDue().
-    await RefreshService.I.runIfDue();
+    // From now on, "En direct" shows a waiting screen until the live channels
+    // are refreshed (or until the refresh is skipped/finished).
+    if (Repository.I.config != null) {
+      RefreshService.I.channelsReady.value = false;
+    }
+    try {
+      await Repository.I.quickRefresh();
+      // "On every app start" also refreshes the catalogue and the Nouveautés
+      // bouquet. The other modes check their own timer inside runIfDue().
+      await RefreshService.I.runIfDue();
+    } finally {
+      // Safety net: never leave the channel wait screen up for good.
+      RefreshService.I.channelsReady.value = true;
+    }
   }());
 }
 

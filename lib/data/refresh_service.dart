@@ -50,6 +50,9 @@ class RefreshService {
     RefreshInterval.startup,
   );
   final ValueNotifier<bool> running = ValueNotifier(false);
+
+  /// True once the live channel list of the current refresh has been fetched.
+  final ValueNotifier<bool> channelsReady = ValueNotifier(false);
   final ValueNotifier<String> status = ValueNotifier('');
 
   DateTime? _last;
@@ -89,13 +92,23 @@ class RefreshService {
 
   Future<void> runIfDue() async {
     await load();
-    if (running.value || Repository.I.config == null) return;
+    if (running.value) return;
+    // No refresh will run this time: the "En direct" wait screen must not
+    // stay up waiting for channels that will not be fetched.
+    if (Repository.I.config == null) {
+      channelsReady.value = true;
+      return;
+    }
     final period = interval.value.period;
-    if (period == null) return;
+    if (period == null) {
+      channelsReady.value = true;
+      return;
+    }
     final last = _last;
     if (last != null &&
         period > Duration.zero &&
         DateTime.now().difference(last) < period) {
+      channelsReady.value = true;
       return;
     }
     await runNow();
@@ -109,6 +122,7 @@ class RefreshService {
       return;
     }
     running.value = true;
+    channelsReady.value = false;
     status.value = S.current.t('refresh.running');
     Repository.I.refreshing.value = true;
     Repository.I.refreshStatus.value = status.value;
@@ -135,6 +149,9 @@ class RefreshService {
         try {
           final items = await Repository.I.fullCatalog(kind);
           if (items.isNotEmpty) current[kind] = items;
+          // Home uses this to release the "En direct" waiting screen as soon
+          // as the channels are refreshed, without waiting for movies/series.
+          if (kind == MediaKind.live) channelsReady.value = true;
         } catch (_) {
           // One missing section must not discard the other two.
         }
@@ -156,6 +173,8 @@ class RefreshService {
     } catch (e) {
       status.value = S.current.t('refresh.failed', {'error': '$e'});
     } finally {
+      // Whatever happened, the "En direct" wait screen must not stay up.
+      channelsReady.value = true;
       Repository.I.refreshing.value = false;
       Repository.I.refreshStatus.value = status.value;
       running.value = false;

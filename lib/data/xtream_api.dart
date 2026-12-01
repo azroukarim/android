@@ -1,4 +1,5 @@
-import 'dart:convert';
+﻿import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:http/http.dart' as http;
 
@@ -22,14 +23,18 @@ class XtreamApi {
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
+  Future<String> _rawBody(String action, [String extra = '']) async {
+    final r = await http
+        .get(Uri.parse('$_base&action=$action$extra'))
+        .timeout(_timeout);
+    return r.body;
+  }
+
   Future<List<Map<String, dynamic>>> _list(
     String action, [
     String extra = '',
   ]) async {
-    final r = await http
-        .get(Uri.parse('$_base&action=$action$extra'))
-        .timeout(_timeout);
-    final data = jsonDecode(r.body);
+    final data = jsonDecode(await _rawBody(action, extra));
     if (data is List) return data.cast<Map<String, dynamic>>();
     return <Map<String, dynamic>>[];
   }
@@ -59,14 +64,11 @@ class XtreamApi {
       MediaKind.movie => 'get_vod_streams',
       MediaKind.series => 'get_series',
     };
-    final data = await _list(action);
-    final counts = <String, int>{};
-    for (final e in data) {
-      final id = e['category_id']?.toString();
-      if (id == null || id.isEmpty) continue;
-      counts[id] = (counts[id] ?? 0) + 1;
-    }
-    return counts;
+    // Big lists (a VOD catalogue can exceed 90 MB) are decoded in a
+    // background isolate: jsonDecode + the MediaItem mapping used to block
+    // the UI thread for several seconds on every app start.
+    final body = await _rawBody(action);
+    return Isolate.run(() => _countXtreamCategories(body));
   }
 
   /// All the streams of [kind], in a single request. Used for search.
@@ -76,8 +78,10 @@ class XtreamApi {
       MediaKind.movie => 'get_vod_streams',
       MediaKind.series => 'get_series',
     };
-    final data = await _list(action);
-    return data.map((e) => _toItem(kind, e)).toList();
+    final body = await _rawBody(action);
+    return Isolate.run(
+      () => _parseXtreamItems(body, kind, server, username, password),
+    );
   }
 
   Future<List<MediaItem>> items(MediaKind kind, String categoryId) async {
@@ -86,60 +90,9 @@ class XtreamApi {
       MediaKind.movie => 'get_vod_streams',
       MediaKind.series => 'get_series',
     };
-    final data = await _list(action, '&category_id=$categoryId');
-    return data.map((e) => _toItem(kind, e)).toList();
-  }
-
-  MediaItem _toItem(MediaKind kind, Map<String, dynamic> e) {
-    final rawId = e['stream_id'] ?? e['series_id'] ?? 0;
-    final id = rawId.toString();
-    final ext = e['container_extension']?.toString();
-    final url = switch (kind) {
-      MediaKind.live => '$server/live/$username/$password/$id.${ext ?? 'ts'}',
-      MediaKind.movie =>
-        '$server/movie/$username/$password/$id.${ext ?? 'mp4'}',
-      MediaKind.series =>
-        '$server/series/$username/$password/$id.${ext ?? 'mp4'}',
-    };
-    final numValue = e['num'];
-    // Some panels only expose the duration inside the nested `info` object.
-    final info = e['info'];
-    final infoMap = info is Map ? info : const {};
-    return MediaItem(
-      id: id,
-      name: e['name']?.toString() ?? '',
-      url: url,
-      logo: (e['stream_icon'] ?? e['cover'] ?? e['movie_image'] ?? '')
-          .toString(),
-      num: numValue is num
-          ? numValue.toInt()
-          : int.tryParse(numValue?.toString() ?? '') ?? 0,
-      rating: double.tryParse(e['rating']?.toString() ?? '') ?? 0,
-      duration: parseMediaDuration(
-        infoMap['duration_secs'] ??
-            infoMap['duration'] ??
-            e['duration'] ??
-            e['duration_secs'] ??
-            e['duration_sec'],
-      ),
-      year: parseMediaYear(
-        infoMap['releasedate'] ??
-            infoMap['release_date'] ??
-            e['releasedate'] ??
-            infoMap['year'] ??
-            e['year'],
-      ),
-      imdbId: parseImdbId(
-        infoMap['imdb_id'] ?? infoMap['imdb'] ?? e['imdb_id'] ?? e['imdb'],
-      ),
-      // Xtream exposes the TMDb id as `tmdb` on the VOD stream object but as
-      // `tmdb_id` inside the `info` object of get_vod_info. Without this field
-      // the subtitle search cannot filter by id and picks unrelated films
-      // sharing a word in the title (e.g. "The Last Apocalypse" instead of
-      // "Apocalypse Z : Nouveau Monde").
-      tmdbId: parseTmdbId(
-        infoMap['tmdb_id'] ?? infoMap['tmdb'] ?? e['tmdb_id'] ?? e['tmdb'],
-      ),
+    final body = await _rawBody(action, '&category_id=$categoryId');
+    return Isolate.run(
+      () => _parseXtreamItems(body, kind, server, username, password),
     );
   }
 
@@ -246,4 +199,105 @@ class XtreamApi {
       return text.trim();
     }
   }
+}
+
+/// Decodes an Xtream list and maps it to [MediaItem]s. Runs in a background
+/// isolate: a VOD catalogue can exceed 90 MB and decoding it on the UI thread
+/// froze the interface for several seconds on every app start.
+List<MediaItem> _parseXtreamItems(
+  String body,
+  MediaKind kind,
+  String server,
+  String username,
+  String password,
+) {
+  final data = jsonDecode(body);
+  final items = <MediaItem>[];
+  if (data is List) {
+    for (final entry in data) {
+      if (entry is Map) {
+        items.add(
+          _xtreamItem(
+            kind,
+            entry.cast<String, dynamic>(),
+            server,
+            username,
+            password,
+          ),
+        );
+      }
+    }
+  }
+  return items;
+}
+
+MediaItem _xtreamItem(
+  MediaKind kind,
+  Map<String, dynamic> e,
+  String server,
+  String username,
+  String password,
+) {
+  final rawId = e['stream_id'] ?? e['series_id'] ?? 0;
+  final id = rawId.toString();
+  final ext = e['container_extension']?.toString();
+  final url = switch (kind) {
+    MediaKind.live => '$server/live/$username/$password/$id.${ext ?? 'ts'}',
+    MediaKind.movie => '$server/movie/$username/$password/$id.${ext ?? 'mp4'}',
+    MediaKind.series =>
+      '$server/series/$username/$password/$id.${ext ?? 'mp4'}',
+  };
+  final numValue = e['num'];
+  // Some panels only expose the duration inside the nested `info` object.
+  final info = e['info'];
+  final infoMap = info is Map ? info : const {};
+  return MediaItem(
+    id: id,
+    name: e['name']?.toString() ?? '',
+    url: url,
+    logo: (e['stream_icon'] ?? e['cover'] ?? e['movie_image'] ?? '')
+        .toString(),
+    num: numValue is num
+        ? numValue.toInt()
+        : int.tryParse(numValue?.toString() ?? '') ?? 0,
+    rating: double.tryParse(e['rating']?.toString() ?? '') ?? 0,
+    duration: parseMediaDuration(
+      infoMap['duration_secs'] ??
+          infoMap['duration'] ??
+          e['duration'] ??
+          e['duration_secs'] ??
+          e['duration_sec'],
+    ),
+    year: parseMediaYear(
+      infoMap['releasedate'] ??
+          infoMap['release_date'] ??
+          e['releasedate'] ??
+          infoMap['year'] ??
+          e['year'],
+    ),
+    imdbId: parseImdbId(
+      infoMap['imdb_id'] ?? infoMap['imdb'] ?? e['imdb_id'] ?? e['imdb'],
+    ),
+    // Xtream exposes the TMDb id as `tmdb` on the VOD stream object but as
+    // `tmdb_id` inside the `info` object of get_vod_info. Without this field
+    // the subtitle search cannot filter by id and picks unrelated films
+    // sharing a word in the title.
+    tmdbId: parseTmdbId(
+      infoMap['tmdb_id'] ?? infoMap['tmdb'] ?? e['tmdb_id'] ?? e['tmdb'],
+    ),
+  );
+}
+
+Map<String, int> _countXtreamCategories(String body) {
+  final data = jsonDecode(body);
+  final counts = <String, int>{};
+  if (data is List) {
+    for (final e in data) {
+      if (e is! Map) continue;
+      final id = e['category_id']?.toString();
+      if (id == null || id.isEmpty) continue;
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+  }
+  return counts;
 }

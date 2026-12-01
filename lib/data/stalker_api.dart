@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:http/http.dart' as http;
 
@@ -269,7 +270,10 @@ class StalkerApi {
       return _get(params, retry: false);
     }
 
-    final data = _decode(response.body);
+    // The portal can return large JSON catalogues: decode them off the UI
+    // thread so opening or refreshing a playlist does not freeze the app.
+    final body = response.body;
+    final data = await Isolate.run(() => _decode(body));
     if (retry) {
       final js = data['js'];
       final error = js is Map

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/license_service.dart';
+import '../data/refresh_service.dart';
 import '../data/remote_playlist_service.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
@@ -43,8 +44,8 @@ class HomeScreen extends StatelessWidget {
                   children: [
                     Column(
                       children: [
-                        const SizedBox(height: 8),
-                        const _Logo(),
+                        // Room for the logo pinned in the top-left corner.
+                        const SizedBox(height: 62),
                         Expanded(
                           child: Center(
                             child: FittedBox(
@@ -62,8 +63,7 @@ class HomeScreen extends StatelessWidget {
                                       height: 210,
                                       big: true,
                                       autofocus: true,
-                                      onTap: () =>
-                                          Navigator.pushNamed(context, '/live'),
+                                      onTap: () => _openLive(context),
                                     ),
                                     const SizedBox(width: 18),
                                     Column(
@@ -164,6 +164,7 @@ class HomeScreen extends StatelessWidget {
                         const SizedBox(height: 10),
                       ],
                     ),
+                    const Positioned(top: 0, left: 0, child: _Logo()),
                     const Positioned(top: 6, right: 24, child: _TopStatus()),
                   ],
                 ),
@@ -173,6 +174,24 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Opens the channel list. When the app is still refreshing the catalogue,
+  /// a blocking wait screen is shown (all the buttons are disabled) until the
+  /// channels are ready, then the bouquet list opens.
+  Future<void> _openLive(BuildContext context) async {
+    if (!RefreshService.I.channelsReady.value) {
+      await showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        barrierLabel: 'channels',
+        barrierColor: Colors.black.withValues(alpha: 0.82),
+        transitionDuration: const Duration(milliseconds: 180),
+        pageBuilder: (_, _, _) => const _ChannelsGate(),
+      );
+    }
+    if (!context.mounted) return;
+    Navigator.pushNamed(context, '/live');
   }
 
   Future<void> _reload(BuildContext context) async {
@@ -841,6 +860,117 @@ class _DialogButtonState extends State<_DialogButton> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Full-screen wait shown when the channels are opened while the startup
+/// refresh is still running: it blocks every button until the live list is
+/// refreshed, then the home screen opens the bouquet list.
+class _ChannelsGate extends StatefulWidget {
+  const _ChannelsGate();
+
+  @override
+  State<_ChannelsGate> createState() => _ChannelsGateState();
+}
+
+class _ChannelsGateState extends State<_ChannelsGate>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat();
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    RefreshService.I.channelsReady.addListener(_release);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _release());
+  }
+
+  @override
+  void dispose() {
+    RefreshService.I.channelsReady.removeListener(_release);
+    _spin.dispose();
+    super.dispose();
+  }
+
+  /// Leaves the wait screen as soon as the channels are refreshed, or when the
+  /// refresh stops for any reason (failure, no playlist, ...).
+  void _release() {
+    if (!mounted || _closed) return;
+    if (!RefreshService.I.channelsReady.value) {
+      return;
+    }
+    _closed = true;
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: Material(
+        type: MaterialType.transparency,
+        // Consumes every remote/keyboard event so focus cannot slip back to
+        // the home buttons hidden behind the wait screen.
+        child: Focus(
+          autofocus: true,
+          onKeyEvent: (node, event) => KeyEventResult.handled,
+          child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RotationTransition(
+                turns: _spin,
+                child: Container(
+                  width: 104,
+                  height: 104,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.black.withValues(alpha: 0.35),
+                    border: Border.all(color: kAccent, width: 3),
+                  ),
+                  child: Image.asset(
+                    'assets/branding/streamplayer_logo.png',
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 26),
+              const SizedBox(
+                width: 30,
+                height: 30,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.6,
+                  color: kAccent,
+                ),
+              ),
+              const SizedBox(height: 22),
+              Text(
+                S.of(context).t('refresh.channels'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ValueListenableBuilder<String>(
+                valueListenable: Repository.I.refreshStatus,
+                builder: (context, value, _) => Text(
+                  value,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+            ),
+          ),
+        ),
     );
   }
 }
