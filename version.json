@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "ba8015fbf6004ec4d0deb8393cb195ed90d562fe3b38d2998b2e0eed9a4d0023",
-            "name": "Streamplayer_v5.3.128_x86_64.apk"
+            "sha256": "9adb2e903350aa74c6c7c20aaa88bf109b96da0958955393963b39bc3ea14326",
+            "name": "Streamplayer_v5.3.129_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "08e36fc38cba5168587c2e7162840a21be0cf478b382ce8693b6cd0b352ca602",
-            "name": "Streamplayer_v5.3.128_arm64.apk"
+            "sha256": "a30236bdf405bb8b429c8b315df107d4c54e27e504bd0fecaf61d6c8b6c7f83f",
+            "name": "Streamplayer_v5.3.129_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "fe754792ba99b4392d86648778a105557dfb0bc888f9df9907a2524513fd3744",
-            "name": "Streamplayer_v5.3.128_arm32.apk"
+            "sha256": "1fdb69822a1751ed5dff9c15e5aebca55085335f2ab5615eae6e00998dd6c50c",
+            "name": "Streamplayer_v5.3.129_arm32.apk"
         }
     },
-    "version": "5.3.128",
-    "notes": "Version 5.3.128 : l'interface reste utilisable pendant l'actualisation de la playlist. Le decodage des catalogues Xtream (jusqu'a 90 Mo de JSON) et des portails MAG/Stalker se fait desormais dans un isolate en arriere-plan : plus de gel de l'ecran ni de spinner bloquant au demarrage, meme avec des centaines de milliers de films. Pendant l'actualisation, l'appui sur En direct affiche un logo anime qui bloque les boutons jusqu'a la fin de la mise a jour des chaines, puis la liste des bouquets s'ouvre. Le nom de l'application est place en haut a gauche de l'accueil."
+    "version": "5.3.129",
+    "notes": "Version 5.3.129 : corrige l'ecran d'attente En direct. Pendant l'actualisation des chaines, l'appui sur En direct affiche desormais le logo anime et bloque tous les boutons jusqu'a la fin de la mise a jour, puis la liste des bouquets s'ouvre automatiquement. L'attente s'affiche aussi quand les chaines ne sont pas encore pretes, meme si l'actualisation demarre juste apres l'appui."
 }

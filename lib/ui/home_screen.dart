@@ -180,7 +180,7 @@ class HomeScreen extends StatelessWidget {
   /// a blocking wait screen is shown (all the buttons are disabled) until the
   /// channels are ready, then the bouquet list opens.
   Future<void> _openLive(BuildContext context) async {
-    if (!RefreshService.I.channelsReady.value) {
+    if (RefreshService.I.running.value || !RefreshService.I.channelsReady.value) {
       await showGeneralDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -886,12 +886,14 @@ class _ChannelsGateState extends State<_ChannelsGate>
   void initState() {
     super.initState();
     RefreshService.I.channelsReady.addListener(_release);
+    RefreshService.I.running.addListener(_release);
     WidgetsBinding.instance.addPostFrameCallback((_) => _release());
   }
 
   @override
   void dispose() {
     RefreshService.I.channelsReady.removeListener(_release);
+    RefreshService.I.running.removeListener(_release);
     _spin.dispose();
     super.dispose();
   }
@@ -900,7 +902,7 @@ class _ChannelsGateState extends State<_ChannelsGate>
   /// refresh stops for any reason (failure, no playlist, ...).
   void _release() {
     if (!mounted || _closed) return;
-    if (!RefreshService.I.channelsReady.value) {
+    if (RefreshService.I.running.value || !RefreshService.I.channelsReady.value) {
       return;
     }
     _closed = true;
