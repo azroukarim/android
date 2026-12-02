@@ -310,6 +310,17 @@ const Map<String, String> _en = {
   'setup.deleteTitle': 'Delete the playlist?',
   'setup.deleteBody': 'This action is permanent.',
   'setup.bouquets': 'Bouquets',
+  'setup.checking': 'Checking the server...',
+  'setup.updatingChannels': 'Updating channels...',
+  'setup.activationHint': 'This may take a moment.',
+  'setup.checkTitle': 'Playlist unavailable',
+  'setup.expired': 'Subscription expired on {date}.',
+  'setup.serverDown':
+      'Server unreachable. Check the address and your connection.',
+  'setup.authFailed': 'Connection refused: invalid credentials or MAC address.',
+  'setup.badM3u': 'The link does not contain a valid M3U playlist.',
+  'setup.activationFailed': 'Cannot load this playlist: {error}',
+  'setup.ok': 'OK',
 
   // Bouquet selection -------------------------------------------------------
   'bouquets.title': 'Bouquets',
@@ -556,6 +567,18 @@ const Map<String, String> _fr = {
   'setup.deleteTitle': 'Supprimer la playlist ?',
   'setup.deleteBody': 'Cette action est définitive.',
   'setup.bouquets': 'Bouquets',
+  'setup.checking': 'Vérification du serveur...',
+  'setup.updatingChannels': 'Mise à jour des chaînes...',
+  'setup.activationHint': 'Cela peut prendre quelques instants.',
+  'setup.checkTitle': 'Playlist indisponible',
+  'setup.expired': 'Abonnement expiré le {date}.',
+  'setup.serverDown':
+      'Serveur injoignable. Vérifiez l\'adresse et votre connexion.',
+  'setup.authFailed':
+      'Connexion refusée : identifiants ou adresse MAC non valides.',
+  'setup.badM3u': 'Le lien ne contient pas de playlist M3U valide.',
+  'setup.activationFailed': 'Impossible de charger cette playlist : {error}',
+  'setup.ok': 'OK',
 
   // Bouquet selection -------------------------------------------------------
   'bouquets.title': 'Bouquets',
@@ -803,6 +826,17 @@ const Map<String, String> _es = {
   'setup.deleteTitle': '¿Eliminar la lista?',
   'setup.deleteBody': 'Esta acción es definitiva.',
   'setup.bouquets': 'Bouquets',
+  'setup.checking': 'Comprobando el servidor...',
+  'setup.updatingChannels': 'Actualizando canales...',
+  'setup.activationHint': 'Esto puede tardar un momento.',
+  'setup.checkTitle': 'Lista no disponible',
+  'setup.expired': 'Suscripción caducada el {date}.',
+  'setup.serverDown':
+      'Servidor inaccesible. Comprueba la dirección y tu conexión.',
+  'setup.authFailed': 'Conexión rechazada: credenciales o MAC no válidas.',
+  'setup.badM3u': 'El enlace no contiene una lista M3U válida.',
+  'setup.activationFailed': 'No se puede cargar esta lista: {error}',
+  'setup.ok': 'OK',
 
   // Bouquet selection -------------------------------------------------------
   'bouquets.title': 'Bouquets',

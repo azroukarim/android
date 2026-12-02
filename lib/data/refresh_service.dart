@@ -53,10 +53,16 @@ class RefreshService {
 
   /// True once the live channel list of the current refresh has been fetched.
   final ValueNotifier<bool> channelsReady = ValueNotifier(false);
+
+  /// True while films/series are still downloading after the live channels
+  /// became ready (playlist switch). The home "En direct" wait screen ignores
+  /// [running] in that mode so the user can start watching immediately.
+  final ValueNotifier<bool> backgroundCatalog = ValueNotifier(false);
   final ValueNotifier<String> status = ValueNotifier('');
 
   DateTime? _last;
   bool _loaded = false;
+  bool _cancelRequested = false;
 
   Future<void> load() async {
     if (_loaded) return;
@@ -90,6 +96,28 @@ class RefreshService {
 
   DateTime? get lastRun => _last;
 
+  /// Asks the refresh currently running to stop at the next safe point. Used
+  /// when the user switches to another playlist.
+  void cancel() {
+    _cancelRequested = true;
+  }
+
+  /// Completes when no refresh is running anymore.
+  Future<void> waitStopped() async {
+    if (!running.value) return;
+    final done = Completer<void>();
+    void check() {
+      if (!running.value && !done.isCompleted) done.complete();
+    }
+
+    running.addListener(check);
+    try {
+      await done.future;
+    } finally {
+      running.removeListener(check);
+    }
+  }
+
   Future<void> runIfDue() async {
     await load();
     if (running.value) return;
@@ -114,18 +142,31 @@ class RefreshService {
     await runNow();
   }
 
-  Future<void> runNow({void Function(double progress, String status)? onProgress}) async {
+  Future<void> runNow({
+    void Function(double progress, String status)? onProgress,
+    bool channelsFirst = false,
+    VoidCallback? onChannelsReady,
+  }) async {
     if (running.value) return;
     final config = Repository.I.config;
     if (config == null) {
       status.value = S.current.t('refresh.noPlaylist');
       return;
     }
+    _cancelRequested = false;
     running.value = true;
     channelsReady.value = false;
+    backgroundCatalog.value = channelsFirst;
     status.value = S.current.t('refresh.running');
     Repository.I.refreshing.value = true;
     Repository.I.refreshStatus.value = status.value;
+    var channelsNotified = false;
+    void notifyChannels() {
+      if (!channelsFirst || channelsNotified) return;
+      channelsNotified = true;
+      onChannelsReady?.call();
+    }
+
     try {
       if (config.type == 'm3u') {
         await Repository.I.importM3u(
@@ -138,24 +179,31 @@ class RefreshService {
           },
         );
       }
+      if (_cancelRequested) return;
       await Repository.I.reload();
       if (config.type != 'm3u') await Repository.I.quickRefresh();
+      if (_cancelRequested) return;
       Repository.I.refreshing.value = true;
       status.value = S.current.t('refresh.running');
       Repository.I.refreshStatus.value = status.value;
 
       final current = <MediaKind, List<MediaItem>>{};
       for (final kind in MediaKind.values) {
+        if (_cancelRequested) return;
         try {
           final items = await Repository.I.fullCatalog(kind);
           if (items.isNotEmpty) current[kind] = items;
           // Home uses this to release the "En direct" waiting screen as soon
           // as the channels are refreshed, without waiting for movies/series.
-          if (kind == MediaKind.live) channelsReady.value = true;
+          if (kind == MediaKind.live) {
+            channelsReady.value = true;
+            notifyChannels();
+          }
         } catch (_) {
           // One missing section must not discard the other two.
         }
       }
+      if (_cancelRequested) return;
       if (current.isEmpty) {
         throw Exception(S.current.t('refresh.empty'));
       }
@@ -175,9 +223,11 @@ class RefreshService {
     } finally {
       // Whatever happened, the "En direct" wait screen must not stay up.
       channelsReady.value = true;
+      notifyChannels();
       Repository.I.refreshing.value = false;
       Repository.I.refreshStatus.value = status.value;
       running.value = false;
+      backgroundCatalog.value = false;
     }
   }
 }

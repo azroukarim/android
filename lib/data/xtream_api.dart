@@ -23,6 +23,13 @@ class XtreamApi {
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
+  /// Standard Xtream account call: returns `user_info` (auth, status, expiry)
+  /// and `server_info`. Used to check a saved playlist before switching to it.
+  Future<Map<String, dynamic>> accountInfo() async {
+    final r = await http.get(Uri.parse(_base)).timeout(_timeout);
+    return jsonDecode(r.body) as Map<String, dynamic>;
+  }
+
   Future<String> _rawBody(String action, [String extra = '']) async {
     final r = await http
         .get(Uri.parse('$_base&action=$action$extra'))

@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "c080c1d9514d7fe20e16d89ad1807bac68d574718acb37cf4e4089ee2dc11f82",
-            "name": "Streamplayer_v5.3.130_x86_64.apk"
+            "sha256": "4c7510e5ae0a0977c6ad8e6db5bbca149dd870610789f72c84741bb061fca756",
+            "name": "Streamplayer_v5.3.131_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "1797ac116383fabbb531d3ac677be9101177825de06801f5c4972bc20b076e2f",
-            "name": "Streamplayer_v5.3.130_arm64.apk"
+            "sha256": "edb9fbe681444660b8fa599315e6fd091100ad7b2ac2712fc06e9e69e706004f",
+            "name": "Streamplayer_v5.3.131_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "c9edba2dc18f4c091fa2494580ed20eee623679eb806d4db586ca10e75d9f96c",
-            "name": "Streamplayer_v5.3.130_arm32.apk"
+            "sha256": "424b53f3f2e0cc69afb29ebcc17f6e0255c4e3894ad8dab0b269dc2991b84f42",
+            "name": "Streamplayer_v5.3.131_arm32.apk"
         }
     },
-    "version": "5.3.130",
-    "notes": "Version 5.3.130 : retire les boutons Regarder et Recherche de la fiche de chaine en direct. La lecture reste accessible en touchant la chaine dans la liste, et l'espace libere est utilise par le programme en cours (EPG)."
+    "version": "5.3.131",
+    "notes": "Version 5.3.131 : au choix d'une playlist, l'application vérifie le serveur et la date d'expiration avant de basculer. Un serveur injoignable ou expiré affiche une alerte et la playlist actuelle reste active. Si le serveur répond, les chaînes sont actualisées avec l'écran d'attente animé, puis l'accueil s'ouvre et les films/séries continuent en arrière-plan."
 }

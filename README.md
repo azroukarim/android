@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.130
+# Streamplayer - build 5.3.131
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.130_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.130_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.131_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.131_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.130_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.130_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.131_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.131_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.130_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.130_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.131_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.131_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -135,6 +135,17 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.131
+
+- **Vérification du serveur avant le changement de playlist.** En touchant
+  « Lire cette playlist », l'application teste la connexion et la date
+  d'expiration : un serveur injoignable ou un abonnement expiré affiche une
+  alerte et la playlist actuelle reste active.
+- **Actualisation immédiate après le choix.** Si le serveur répond, les chaînes
+  sont téléchargées avec le logo animé, puis l'accueil s'ouvre. Les films et
+  séries continuent de se charger en arrière-plan.
+- Le serveur déjà actif est aussi actualisé lorsqu'on le sélectionne à nouveau.
 
 ## Nouveautés 5.3.130
 

@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../data/license_service.dart';
+import '../data/refresh_service.dart';
 import '../data/repository.dart';
 import '../data/stalker_api.dart';
 import '../data/web_admin.dart';
@@ -74,6 +80,7 @@ class _SetupScreenState extends State<SetupScreen> {
   bool get _stalkerMode => _mode == 'stalker';
   bool _formVisible = false;
   bool _busy = false;
+  bool _activation = false;
   double _progress = 0;
   String _status = '';
   String? _error;
@@ -522,43 +529,214 @@ class _SetupScreenState extends State<SetupScreen> {
 
   Future<void> _activate(PlaylistConfig playlist) async {
     if (_busy) return;
-    final alreadyActive = Repository.I.config?.id == playlist.id;
-    final needsImport =
-        playlist.type == 'm3u' &&
-        (!alreadyActive || !await Repository.I.isM3uImported(playlist.id));
-    if (needsImport) {
+    setState(() {
+      _busy = true;
+      _activation = true;
+      _progress = 0;
+      _status = S.current.t('setup.checking');
+      _error = null;
+    });
+    try {
+      // 1. Check the server and the subscription before switching: a dead or
+      // expired account must leave the current playlist untouched.
+      final checked = await _checkPlaylist(playlist);
+      if (checked.expiry != playlist.expiry) {
+        await Repository.I.savePlaylist(checked, activate: false);
+      }
+      // 2. Stop the refresh still running for the previous playlist.
+      if (RefreshService.I.running.value) {
+        RefreshService.I.cancel();
+        await RefreshService.I.waitStopped();
+      }
+      if (!mounted) return;
       setState(() {
-        _busy = true;
         _progress = 0;
-        _status = 'Preparing...';
-        _error = null;
+        _status = S.current.t('setup.updatingChannels');
       });
-      try {
-        await Repository.I.importM3u(
-          playlist.url,
-          playlistId: playlist.id,
-          onProgress: (progress, status) {
+      await Repository.I.activatePlaylist(playlist.id);
+      await Repository.I.reload();
+
+      // 3. Refresh the channels first: the home screen opens as soon as they
+      // are ready while movies and series keep downloading in the background.
+      final channels = Completer<void>();
+      unawaited(
+        RefreshService.I.runNow(
+          channelsFirst: true,
+          onProgress: (progress, message) {
             if (!mounted) return;
             setState(() {
-              _progress = progress.clamp(0.0, 1.0);
-              _status = status;
+              _progress = progress;
+              _status = message;
             });
           },
-        );
-        await Repository.I.activatePlaylist(playlist.id);
-      } catch (e) {
-        if (!mounted) return;
-        setState(() {
-          _busy = false;
-          _error = _prettyError(e);
-        });
-        return;
-      }
-    } else {
-      await Repository.I.activatePlaylist(playlist.id);
+          onChannelsReady: () {
+            if (!channels.isCompleted) channels.complete();
+          },
+        ).whenComplete(() {
+          if (!channels.isCompleted) channels.complete();
+        }),
+      );
+      await channels.future;
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _activation = false;
+      });
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _activation = false;
+        _error = _prettyError(e);
+      });
+      await _showActivationError(e);
     }
+  }
+
+  /// Verifies the remote account without changing the active playlist.
+  Future<PlaylistConfig> _checkPlaylist(PlaylistConfig playlist) async {
+    final t = S.current;
+    if (playlist.type == 'xtream') {
+      final api = XtreamApi(playlist.url, playlist.username, playlist.password);
+      Map<String, dynamic> info;
+      try {
+        info = await api.accountInfo();
+        if (info['user_info'] is! Map) info = await api.serverInfo();
+      } catch (_) {
+        info = await api.serverInfo();
+      }
+      final userInfo = (info['user_info'] as Map?) ?? {};
+      final auth = userInfo['auth'];
+      if (auth != 1 && auth != '1') {
+        throw _PlaylistError(t.t('setup.authFailed'));
+      }
+      final state = (userInfo['status']?.toString() ?? '').toLowerCase();
+      if (state == 'expired' || state == 'banned' || state == 'disabled') {
+        throw _PlaylistError(
+          t.t('setup.expired', {
+            'date': playlist.expiry.isEmpty ? '—' : playlist.expiry,
+          }),
+        );
+      }
+      final seconds = int.tryParse(userInfo['exp_date']?.toString() ?? '');
+      if (seconds != null && seconds > 0) {
+        final date = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+        if (_expired(date)) {
+          throw _PlaylistError(
+            t.t('setup.expired', {'date': _formatDate(date)}),
+          );
+        }
+        return playlist.copyWith(expiry: _formatDate(date));
+      }
+      return playlist;
+    }
+
+    if (playlist.type == 'stalker' || playlist.type == 'mag') {
+      final api = StalkerApi(playlist.url, playlist.mac);
+      try {
+        await api.connect();
+      } on Exception catch (e) {
+        final text = e.toString().toLowerCase();
+        if (text.contains('refus') ||
+            text.contains('auth') ||
+            text.contains('mac')) {
+          throw _PlaylistError(t.t('setup.authFailed'));
+        }
+        rethrow;
+      }
+      final expiry = await api.accountExpiry();
+      if (expiry.isNotEmpty) {
+        final date = _parseDate(expiry);
+        if (date != null && _expired(date)) {
+          throw _PlaylistError(t.t('setup.expired', {'date': expiry}));
+        }
+        return playlist.copyWith(expiry: expiry);
+      }
+      return playlist;
+    }
+
+    // M3U: there is no account, only the list itself. Read its first bytes to
+    // make sure the link answers and really serves an M3U playlist.
+    await _checkM3u(playlist.url);
+    return playlist;
+  }
+
+  Future<void> _checkM3u(String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !uri.hasScheme) {
+      throw _PlaylistError(S.current.t('setup.badM3u'));
+    }
+    final client = http.Client();
+    try {
+      final request = http.Request('GET', uri);
+      request.headers['User-Agent'] = 'VLC/3.0.20 LibVLC/3.0.20';
+      request.headers['Accept'] = '*/*';
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 25));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw _PlaylistError(S.current.t('setup.serverDown'));
+      }
+      final head = BytesBuilder();
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 25),
+      )) {
+        head.add(chunk);
+        if (head.length >= 8192) break;
+      }
+      final text = utf8.decode(head.takeBytes(), allowMalformed: true);
+      if (!text.contains('#EXTM3U') && !text.contains('#EXTINF')) {
+        throw _PlaylistError(S.current.t('setup.badM3u'));
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  bool _expired(DateTime date) {
+    final now = DateTime.now();
+    return DateTime(date.year, date.month, date.day).isBefore(
+      DateTime(now.year, now.month, now.day),
+    );
+  }
+
+  String _formatDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/'
+      '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+  DateTime? _parseDate(String text) {
+    final match = RegExp(r'(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(text);
+    if (match == null) return null;
+    return DateTime(
+      int.parse(match.group(3)!),
+      int.parse(match.group(2)!),
+      int.parse(match.group(1)!),
+    );
+  }
+
+  String _activationMessage(Object e) {
+    if (e is _PlaylistError) return e.message;
+    final text = e.toString();
+    if (text.contains('SocketException') ||
+        text.contains('Failed host lookup') ||
+        text.contains('TimeoutException') ||
+        text.contains('Connection refused') ||
+        text.contains('Connection reset') ||
+        text.contains('Connection closed') ||
+        text.contains('ClientException') ||
+        text.contains('HandshakeException')) {
+      return S.current.t('setup.serverDown');
+    }
+    return S.current.t('setup.activationFailed', {'error': _prettyError(e)});
+  }
+
+  Future<void> _showActivationError(Object e) async {
     if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _ActivationErrorDialog(message: _activationMessage(e)),
+    );
   }
 
   String _prettyError(Object e) {
@@ -584,6 +762,8 @@ class _SetupScreenState extends State<SetupScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
+        // The activation overlay blocks every action until it completes.
+        if (_busy) return;
         if (!BackGuard.allow()) return;
         if (_formVisible) {
           _cancelForm();
@@ -623,7 +803,10 @@ class _SetupScreenState extends State<SetupScreen> {
                       ],
                     ),
                   ),
-                  if (_busy) _buildBusyOverlay(),
+                  if (_busy)
+                    _activation
+                        ? _ActivationOverlay(status: _status)
+                        : _buildBusyOverlay(),
                 ],
               ),
             ),
@@ -1949,6 +2132,181 @@ class _DeletePlaylistDialog extends StatelessWidget {
               label: S.of(context).t('setup.cancel'),
               autofocus: true,
               onTap: () => Navigator.of(context).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Raised when a playlist cannot be activated; [message] is already localized.
+class _PlaylistError implements Exception {
+  final String message;
+
+  const _PlaylistError(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Full-screen wait shown while a playlist is checked and its channels are
+/// refreshed. It mirrors the "En direct" wait screen (rotating logo + spinner).
+class _ActivationOverlay extends StatefulWidget {
+  final String status;
+
+  const _ActivationOverlay({required this.status});
+
+  @override
+  State<_ActivationOverlay> createState() => _ActivationOverlayState();
+}
+
+class _ActivationOverlayState extends State<_ActivationOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      // Consumes every remote/keyboard event so focus cannot slip back to the
+      // playlist cards hidden behind the wait screen.
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) => KeyEventResult.handled,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Container(
+            color: Colors.black.withValues(alpha: 0.86),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RotationTransition(
+                  turns: _spin,
+                  child: Container(
+                    width: 104,
+                    height: 104,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black.withValues(alpha: 0.35),
+                      border: Border.all(color: kAccent, width: 3),
+                    ),
+                    child: Image.asset(
+                      'assets/branding/streamplayer_logo.png',
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 26),
+                const SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.6,
+                    color: kAccent,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  widget.status,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  S.of(context).t('setup.activationHint'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+class _ActivationErrorDialog extends StatelessWidget {
+  final String message;
+
+  const _ActivationErrorDialog({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(24),
+      child: Container(
+        width: 460,
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        decoration: BoxDecoration(
+          gradient: kTileGradient,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: kAccent,
+                  size: 22,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    S.of(context).t('setup.checkTitle'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _PlaylistActionRow(
+              icon: Icons.check_rounded,
+              label: S.of(context).t('setup.ok'),
+              autofocus: true,
+              onTap: () => Navigator.of(context).pop(),
             ),
           ],
         ),
