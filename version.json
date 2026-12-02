@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "2f97f444972047c7d4531be003f9196459ddb0aa4d764c09bde9bcca8d264636",
-            "name": "Streamplayer_v5.3.132_x86_64.apk"
+            "sha256": "dd518230ec193860afce28ba283d08af3847a8272b59663dd375744da17b86e2",
+            "name": "Streamplayer_v5.3.133_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "5eea14257ebce49ce9f1cbf66118034b0df217a560c569621d2cb3bf4c247edb",
-            "name": "Streamplayer_v5.3.132_arm64.apk"
+            "sha256": "941ce96a2dbfedc35bceb163a362ce0b63d7a239ad4a8c9f7bdabcf4b07a7386",
+            "name": "Streamplayer_v5.3.133_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "debbb5e423e8a223c7713c2ae3d8edb8cd839ca395b4a85139ed229899806490",
-            "name": "Streamplayer_v5.3.132_arm32.apk"
+            "sha256": "4548c72ac873193483ae22c6d9d133407e0ad305725c6820379e7d2bbd78b708",
+            "name": "Streamplayer_v5.3.133_arm32.apk"
         }
     },
-    "version": "5.3.132",
-    "notes": "Version 5.3.132 : le panneau web Playlists enregistre automatiquement un lien M3U contenant username et password comme un compte Xtream (l'etape 'Use as Xtream account' n'est plus necessaire). La playlist est alors conservee en type Xtream et l'application utilise l'API rapide apres le choix sur le TV."
+    "version": "5.3.133",
+    "notes": "Version 5.3.133 : le panneau web local reprend le theme graphique du site publie (couleurs, polices, cartes, boutons) pour rester coherent avec l'experience utilisateur."
 }

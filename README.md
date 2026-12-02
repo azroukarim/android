@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.132
+# Streamplayer - build 5.3.133
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.132_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.132_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.133_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.133_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.132_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.132_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.133_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.133_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.132_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.132_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.133_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.133_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -135,6 +135,11 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.133
+
+- **Thème web local aligné.** Le panneau web local reprend le thème graphique du site
+  publié (couleurs, polices, cartes, boutons) pour rester cohérent avec l'expérience utilisateur.
 
 ## Nouveautés 5.3.132
 
