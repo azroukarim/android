@@ -354,6 +354,36 @@ class WebAdmin {
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
       url = 'http://$url';
     }
+    // Xtream panels are commonly shared as get.php?username=..&password=..
+    // links. Detect them here and store an Xtream account directly, so the
+    // panel and the TV both use the fast API without any extra conversion.
+    final detected = PlaylistConfig.fromXtreamUrl(url);
+    if (detected != null) {
+      if (name.isEmpty) name = detected.name;
+      final config = PlaylistConfig(
+        id: id,
+        type: 'xtream',
+        name: name,
+        url: detected.url,
+        username: detected.username,
+        password: detected.password,
+        expiry: existing?.expiry ?? '',
+        visibleCategories: existing?.visibleCategories ?? const {},
+      );
+      final wasActive = Repository.I.config?.id == config.id;
+      final saved = await Repository.I.savePlaylist(
+        config,
+        activate: wasActive,
+      );
+      return {
+        'ok': true,
+        'id': saved.id,
+        'converted': true,
+        'message': wasActive
+            ? 'Saved as an Xtream account.'
+            : 'Saved as an Xtream account. Select it on the TV to activate it.',
+      };
+    }
     while (url.endsWith('/')) {
       url = url.substring(0, url.length - 1);
     }
@@ -876,6 +906,7 @@ class WebAdmin {
         <div class="field span2" id="row_m3u">
           <label for="url">M3U link</label>
           <input id="url" placeholder="http://host:8080/get.php?username=...&password=..." autocomplete="off" spellcheck="false">
+          <p class="hint" id="xtreamHint" hidden>Xtream link detected: it will be saved as an Xtream account.</p>
         </div>
         <div class="field span2" id="row_xtream" hidden>
           <label for="server">Server URL</label>
@@ -907,7 +938,6 @@ class WebAdmin {
         <button class="primary" type="submit">Save playlist</button>
         <button class="ghost" type="button" id="testProvider">Test</button>
         <button class="ghost" type="button" id="reset">New / clear</button>
-        <button class="ghost" type="button" id="asXtream" hidden>Use as Xtream account</button>
       </div>
       <p id="msg"></p>
       <p id="testMsg"></p>
@@ -954,6 +984,13 @@ function typeLabel(type) {
   return 'M3U';
 }
 
+function isXtreamLink(raw) {
+  try {
+    const u = new URL(raw.startsWith('http') ? raw : 'http://' + raw);
+    return !!(u.searchParams.get('username') && u.searchParams.get('password'));
+  } catch (e) { return false; }
+}
+
 function syncFields() {
   const type = $('type').value;
   $('row_m3u').hidden = type !== 'm3u';
@@ -965,9 +1002,7 @@ function syncFields() {
       ? 'Xtream server, username and password'
       : 'Paste an M3U link to save it in Streamplayer';
   const raw = ($('url').value || '').trim();
-  $('asXtream').hidden = !(
-    type === 'm3u' && /[?&]username=/i.test(raw) && /[?&]password=/i.test(raw)
-  );
+  $('xtreamHint').hidden = !(type === 'm3u' && isXtreamLink(raw));
 }
 
 function render() {
@@ -1101,25 +1136,6 @@ async function act(id) {
 $('reset').addEventListener('click', () => fill(null));
 $('type').addEventListener('change', syncFields);
 $('url').addEventListener('input', syncFields);
-$('asXtream').addEventListener('click', () => {
-  const raw = $('url').value.trim();
-  try {
-    const u = new URL(raw.startsWith('http') ? raw : 'http://' + raw);
-    const user = u.searchParams.get('username') || '';
-    const pass = u.searchParams.get('password') || '';
-    if (!user || !pass) { showMsg('No username/password found in this link.', 'err'); return; }
-    u.search = '';
-    u.pathname = u.pathname.replace(/get\.php$/, '');
-    $('type').value = 'xtream';
-    $('server').value = u.toString().replace(/\/$/, '');
-    $('username').value = user;
-    $('password').value = pass;
-    syncFields();
-    showMsg('Converted to an Xtream account. Save it to use the faster API.', 'ok');
-  } catch (e) {
-    showMsg('Invalid M3U link.', 'err');
-  }
-});
 function formBody() {
   const type = $('type').value;
   return {

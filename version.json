@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "4c7510e5ae0a0977c6ad8e6db5bbca149dd870610789f72c84741bb061fca756",
-            "name": "Streamplayer_v5.3.131_x86_64.apk"
+            "sha256": "2f97f444972047c7d4531be003f9196459ddb0aa4d764c09bde9bcca8d264636",
+            "name": "Streamplayer_v5.3.132_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "edb9fbe681444660b8fa599315e6fd091100ad7b2ac2712fc06e9e69e706004f",
-            "name": "Streamplayer_v5.3.131_arm64.apk"
+            "sha256": "5eea14257ebce49ce9f1cbf66118034b0df217a560c569621d2cb3bf4c247edb",
+            "name": "Streamplayer_v5.3.132_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "424b53f3f2e0cc69afb29ebcc17f6e0255c4e3894ad8dab0b269dc2991b84f42",
-            "name": "Streamplayer_v5.3.131_arm32.apk"
+            "sha256": "debbb5e423e8a223c7713c2ae3d8edb8cd839ca395b4a85139ed229899806490",
+            "name": "Streamplayer_v5.3.132_arm32.apk"
         }
     },
-    "version": "5.3.131",
-    "notes": "Version 5.3.131 : au choix d'une playlist, l'application vérifie le serveur et la date d'expiration avant de basculer. Un serveur injoignable ou expiré affiche une alerte et la playlist actuelle reste active. Si le serveur répond, les chaînes sont actualisées avec l'écran d'attente animé, puis l'accueil s'ouvre et les films/séries continuent en arrière-plan."
+    "version": "5.3.132",
+    "notes": "Version 5.3.132 : le panneau web Playlists enregistre automatiquement un lien M3U contenant username et password comme un compte Xtream (l'etape 'Use as Xtream account' n'est plus necessaire). La playlist est alors conservee en type Xtream et l'application utilise l'API rapide apres le choix sur le TV."
 }

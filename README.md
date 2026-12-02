@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.131
+# Streamplayer - build 5.3.132
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.131_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.131_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.132_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.132_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.131_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.131_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.132_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.132_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.131_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.131_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.132_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.132_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -135,6 +135,16 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.132
+
+- **Enregistrement automatique des liens Xtream.** Dans le panneau web
+  Playlists, un lien M3U contenant username et password est enregistre
+  directement comme compte Xtream : plus besoin de cliquer sur
+  "Use as Xtream account" puis "Save playlist".
+- Les playlists converties sont stockees en type Xtream, l'application les
+  charge via l'API rapide et le changement de liste conserve le controle
+  serveur verifie avant bascule.
 
 ## Nouveautés 5.3.131
 

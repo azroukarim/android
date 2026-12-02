@@ -1,7 +1,7 @@
 ﻿name: myiptv_pro
 description: "Streamplayer - IPTV player for Android TV"
 publish_to: 'none'
-version: 5.3.131+11753
+version: 5.3.132+11754
 
 environment:
   sdk: ^3.11.5
