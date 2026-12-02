@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "9adb2e903350aa74c6c7c20aaa88bf109b96da0958955393963b39bc3ea14326",
-            "name": "Streamplayer_v5.3.129_x86_64.apk"
+            "sha256": "c080c1d9514d7fe20e16d89ad1807bac68d574718acb37cf4e4089ee2dc11f82",
+            "name": "Streamplayer_v5.3.130_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "a30236bdf405bb8b429c8b315df107d4c54e27e504bd0fecaf61d6c8b6c7f83f",
-            "name": "Streamplayer_v5.3.129_arm64.apk"
+            "sha256": "1797ac116383fabbb531d3ac677be9101177825de06801f5c4972bc20b076e2f",
+            "name": "Streamplayer_v5.3.130_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "1fdb69822a1751ed5dff9c15e5aebca55085335f2ab5615eae6e00998dd6c50c",
-            "name": "Streamplayer_v5.3.129_arm32.apk"
+            "sha256": "c9edba2dc18f4c091fa2494580ed20eee623679eb806d4db586ca10e75d9f96c",
+            "name": "Streamplayer_v5.3.130_arm32.apk"
         }
     },
-    "version": "5.3.129",
-    "notes": "Version 5.3.129 : corrige l'ecran d'attente En direct. Pendant l'actualisation des chaines, l'appui sur En direct affiche desormais le logo anime et bloque tous les boutons jusqu'a la fin de la mise a jour, puis la liste des bouquets s'ouvre automatiquement. L'attente s'affiche aussi quand les chaines ne sont pas encore pretes, meme si l'actualisation demarre juste apres l'appui."
+    "version": "5.3.130",
+    "notes": "Version 5.3.130 : retire les boutons Regarder et Recherche de la fiche de chaine en direct. La lecture reste accessible en touchant la chaine dans la liste, et l'espace libere est utilise par le programme en cours (EPG)."
 }

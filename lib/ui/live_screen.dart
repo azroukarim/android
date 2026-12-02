@@ -683,29 +683,6 @@ class _LiveScreenState extends State<LiveScreen> {
                 const SizedBox(height: 10),
                 // EPG from the provider (when available).
                 Expanded(child: _buildEpg(item)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _PreviewButton(
-                        label: S.of(context).t('live.watch'),
-                        onTap: () {
-                          final index = _items.indexWhere(
-                            (e) => e.id == item.id,
-                          );
-                          if (index >= 0) _play(index);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _PreviewButton(
-                        label: S.of(context).t('live.search'),
-                        onTap: () => Navigator.pushNamed(context, '/search'),
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
     );
@@ -979,61 +956,6 @@ class _ChannelTileState extends State<_ChannelTile> {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PreviewButton extends StatefulWidget {
-  final String label;
-  final VoidCallback? onTap;
-
-  const _PreviewButton({required this.label, required this.onTap});
-
-  @override
-  State<_PreviewButton> createState() => _PreviewButtonState();
-}
-
-class _PreviewButtonState extends State<_PreviewButton> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return TvFocus(
-      onActivate: widget.onTap,
-      onFocusChange: (f) => setState(() => _focused = f),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            gradient: kTileGradient,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: _focused
-                  ? Colors.white
-                  : Colors.white.withValues(alpha: 0.28),
-              width: _focused ? 2 : 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Text(
-            widget.label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
           ),
         ),
       ),
