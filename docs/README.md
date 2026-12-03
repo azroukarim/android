@@ -193,6 +193,29 @@ Le transfert :
 > La nouvelle Device Key doit être copiée exactement depuis le boîtier. Si elle
 > est erronée, le boîtier ne pourra pas récupérer les envois en attente.
 
+## 8. Vérification de licence (Edge Function `quick-handler`)
+
+L’application appelle la fonction Edge `quick-handler` avec la liste de ses
+identifiants (MAC dérivée, MAC réelles, ANDROID_ID). Un même boîtier peut avoir
+plusieurs lignes `licenses` : la MAC dérivée stable et une ou plusieurs MAC
+réelles (Ethernet / Wi-Fi). La fonction ne doit donc jamais utiliser
+`.single()` ni `.maybeSingle()` sur cette requête : elle doit récupérer toutes
+les lignes correspondantes et en choisir une seule.
+
+Le code source est versionné dans
+`supabase/functions/quick-handler/index.ts`. Pour le déployer :
+**Supabase → Edge Functions → `quick-handler` → Code → coller le fichier →
+Deploy updates**.
+
+Ordre de sélection :
+
+1. la première identité envoyée par l’application (la MAC dérivée stable) ;
+2. sinon, la licence valide avec la plus longue expiration ;
+3. une licence sans date d’expiration est considérée illimitée.
+
+Ainsi, un doublon de licence (MAC réelle + MAC dérivée) ne provoque plus de
+`HTTP 500: JSON object requested, multiple (or no) rows returned`.
+
 > Le panneau utilise uniquement la clé **publishable**. Les policies RLS
 > n'autorisent que les comptes présents dans `public.admins`. Ne mettez jamais
 > la clé `secret` / `service_role` dans ce fichier.
