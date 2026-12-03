@@ -15,8 +15,8 @@
         <span class="brand-text"><strong>Stream<span>player</span></strong><small>Envoi à distance</small></span>
       </div>
       <div class="header-actions">
-        <a href="index.html">Tableau de bord</a>
-        <a href="sends.html">Derniers envois</a>
+        <a id="navSendBoard" href="index.html" hidden>Tableau de bord</a>
+        <a id="navSendSends" href="sends.html" hidden>Derniers envois</a>
         <div id="userBox" class="muted" hidden>
           <span id="userEmail"></span>
           <button id="logout" class="ghost small" type="button">Déconnexion</button>
@@ -167,6 +167,8 @@
       location.replace("index.html?next=" + encodeURIComponent("send.html"));
     } else {
       $("userBox").hidden = false;
+      $("navSendBoard").hidden = false;
+      $("navSendSends").hidden = false;
       $("userEmail").textContent = data.session.user.email ?? "";
     }
   </script>

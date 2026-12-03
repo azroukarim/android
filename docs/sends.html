@@ -15,8 +15,8 @@
         <span class="brand-text"><strong>Stream<span>player</span></strong><small>Historique des envois</small></span>
       </div>
       <div class="header-actions">
-        <a href="index.html">Tableau de bord</a>
-        <a class="accent" href="send.html">Envoyer une playlist</a>
+        <a id="navSendsBoard" href="index.html" hidden>Tableau de bord</a>
+        <a id="navSendsSend" class="accent" href="send.html" hidden>Envoyer une playlist</a>
         <div id="userBox" class="muted" hidden>
           <span id="userEmail"></span>
           <button id="logout" class="ghost small" type="button">Déconnexion</button>
@@ -215,6 +215,8 @@
       location.replace("index.html?next=" + encodeURIComponent("sends.html"));
     } else {
       $("userBox").hidden = false;
+      $("navSendsBoard").hidden = false;
+      $("navSendsSend").hidden = false;
       $("userEmail").textContent = data.session.user.email ?? "";
       await loadRemote();
     }

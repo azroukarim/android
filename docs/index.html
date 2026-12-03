@@ -14,8 +14,8 @@
         <span class="brand-text"><strong>Stream<span>player</span></strong><small>Panneau d’activation</small></span>
       </div>
       <div class="header-actions">
-        <a href="send.html">Envoyer une playlist</a>
-        <a href="sends.html">Derniers envois</a>
+        <a id="navSend" href="send.html" hidden>Envoyer une playlist</a>
+        <a id="navSends" href="sends.html" hidden>Derniers envois</a>
         <div id="userBox" class="muted" hidden>
           <span id="userEmail"></span>
           <button id="logout" class="ghost small" type="button">Déconnexion</button>
@@ -768,6 +768,8 @@
       $("loginView").hidden = true;
       $("appView").hidden = false;
       $("userBox").hidden = false;
+      $("navSend").hidden = false;
+      $("navSends").hidden = false;
       $("userEmail").textContent = session.user.email ?? "";
       await load();
     }
@@ -776,6 +778,8 @@
       $("loginView").hidden = false;
       $("appView").hidden = true;
       $("userBox").hidden = true;
+      $("navSend").hidden = true;
+      $("navSends").hidden = true;
       licenses = [];
     }
 
