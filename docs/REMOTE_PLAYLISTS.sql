@@ -51,7 +51,7 @@ as $$
     and is_active
     and delivered_at is null
   order by created_at
-  limit 10;
+  limit 100;
 $$;
 
 create or replace function public.ack_remote_playlist(

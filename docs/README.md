@@ -158,6 +158,41 @@ ces deux valeurs, ni la liste ni les identifiants ne sont accessibles. La foncti
 `device_report_servers` est appelée par l’application (avec la clé publishable)
 pour remplacer la liste des serveurs remontés par le boîtier.
 
+## 7. Rétablir un boîtier après réinstallation (nouveau MAC)
+
+Après une réinitialisation d’usine, l’application calcule un nouveau MAC et une
+nouvelle Device Key. Pour retrouver la licence et les serveurs de l’ancien
+boîtier :
+
+1. Exécutez `docs/DEVICE_TRANSFER.sql` dans **SQL Editor** (une seule fois).
+2. Dans le panneau administrateur, ouvrez le menu **Actions** de l’ancien
+   boîtier et choisissez **Transférer vers un nouveau MAC**. Si l’ancien
+   identifiant n’apparaît plus dans la liste, utilisez le bouton
+   **Transférer** au-dessus du tableau et saisissez-le à la main.
+3. Saisissez le **nouveau MAC** et la **nouvelle Device Key** affichés par
+   l’application (écran d’activation ou **Compte**), puis confirmez.
+4. Redémarrez l’application du boîtier, ou utilisez
+   **Compte → Recevoir une playlist**.
+
+Le transfert :
+
+- déplace ou fusionne la licence vers le nouveau MAC (une licence illimitée
+  reste illimitée) ;
+- transforme les serveurs locaux de l’ancien boîtier en envois en attente pour
+  le nouveau, afin qu’ils soient réimportés au démarrage ;
+- déplace les envois du panneau et les remet en attente ;
+- installe la nouvelle Device Key comme clé courante du nouveau MAC ;
+- annule les commandes en attente de l’ancienne installation (leurs `local_id`
+  ne sont plus valides) ;
+- conserve les anciennes lignes `device_servers` comme sauvegarde.
+
+> Ne pas utiliser **Modifier** pour changer le `device_fingerprint` lors d’un
+> transfert : cette action ne met à jour que la table `licenses` et ne déplace
+> pas les serveurs. Utilisez toujours **Transférer vers un nouveau MAC**.
+
+> La nouvelle Device Key doit être copiée exactement depuis le boîtier. Si elle
+> est erronée, le boîtier ne pourra pas récupérer les envois en attente.
+
 > Le panneau utilise uniquement la clé **publishable**. Les policies RLS
 > n'autorisent que les comptes présents dans `public.admins`. Ne mettez jamais
 > la clé `secret` / `service_role` dans ce fichier.

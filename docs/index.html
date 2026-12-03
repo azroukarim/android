@@ -102,6 +102,7 @@
             <option value="inactive">Inactifs</option>
             <option value="expired">Expirés</option>
           </select>
+          <button id="transferOpen" class="ghost" type="button">Transférer</button>
           <button id="refresh" class="ghost" type="button">Actualiser</button>
         </div>
         <div style="overflow:auto">
@@ -172,6 +173,34 @@
       <div class="row" style="margin-top:18px;justify-content:flex-end">
         <button id="editCancel" class="ghost" type="button">Annuler</button>
         <button class="primary" type="submit">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="transferDialog" class="card" aria-labelledby="transferTitle">
+    <form id="transferForm">
+      <h2 id="transferTitle" style="margin:0 0 4px;font-size:19px">Transférer vers un nouveau MAC</h2>
+      <p class="muted" style="margin:0 0 12px">
+        Déplace la licence, les serveurs et la Device Key de l’ancien identifiant
+        vers le nouveau boîtier. À utiliser après une réinstallation ou un
+        changement de MAC.
+      </p>
+      <label for="transferOld">Ancien identifiant (MAC / device_fingerprint)</label>
+      <input id="transferOld" class="mono" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required />
+      <label for="transferNew">Nouvel identifiant (MAC affichée par l’application)</label>
+      <input id="transferNew" class="mono" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required />
+      <label for="transferKey">Nouvelle Device Key (6 chiffres affichée par l’application)</label>
+      <input id="transferKey" class="mono" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="off" required />
+      <p class="muted" style="margin:10px 0 0;font-size:12.5px;line-height:1.45">
+        ⚠️ L’ancien identifiant ne sera plus actif. Les serveurs locaux sont
+        copiés dans les envois en attente du nouveau boîtier.
+        Redémarrez ensuite l’application du boîtier (ou utilisez
+        « Compte → Recevoir une playlist »).
+      </p>
+      <p id="transferMsg" style="margin:10px 0 0;font-size:13px;min-height:18px"></p>
+      <div class="row" style="margin-top:18px;justify-content:flex-end">
+        <button id="transferCancel" class="ghost" type="button">Annuler</button>
+        <button class="primary" type="submit">Transférer</button>
       </div>
     </form>
   </dialog>
@@ -315,6 +344,99 @@
       clearPresetSelection("editExpiryPresets");
       updateExpiryHint("editExpires", "editExpiryHint");
       $("editDialog").showModal();
+    }
+
+    function transferMessage(text, isError = false) {
+      const el = $("transferMsg");
+      el.textContent = text || "";
+      el.style.color = isError ? "var(--red)" : "var(--muted)";
+    }
+
+    function openTransfer(item = null) {
+      $("transferOld").value = item?.device_fingerprint || "";
+      $("transferNew").value = "";
+      $("transferKey").value = "";
+      transferMessage("");
+      $("transferDialog").showModal();
+      setTimeout(
+        () => ($("transferOld").value ? $("transferNew") : $("transferOld")).focus(),
+        50,
+      );
+    }
+
+    async function transferDevice(event) {
+      event.preventDefault();
+      const oldFp = $("transferOld").value.trim();
+      const newFp = $("transferNew").value.trim();
+      const newKey = $("transferKey").value.trim();
+      if (!oldFp || !newFp) {
+        return transferMessage("Les deux identifiants sont obligatoires.", true);
+      }
+      if (oldFp.toLowerCase() === newFp.toLowerCase()) {
+        return transferMessage(
+          "Le nouvel identifiant doit être différent de l’ancien.",
+          true,
+        );
+      }
+      if (!/^[0-9]{6}$/.test(newKey)) {
+        return transferMessage(
+          "La Device Key doit contenir exactement 6 chiffres.",
+          true,
+        );
+      }
+      const ok = confirm(
+        "Transférer définitivement les données de\n" + oldFp +
+        "\nvers\n" + newFp + " ?\n\n" +
+        "L’ancien identifiant ne sera plus actif. Le boîtier devra être redémarré.",
+      );
+      if (!ok) return;
+
+      const submit = $("transferForm").querySelector('button[type="submit"]');
+      submit.disabled = true;
+      transferMessage("Transfert en cours…");
+      try {
+        const { data, error } = await supabase.rpc("device_portal_transfer", {
+          p_old_fingerprint: oldFp,
+          p_new_fingerprint: newFp,
+          p_new_key: newKey,
+        });
+        if (error) throw error;
+        const result = data || {};
+        $("transferDialog").close();
+        const parts = [];
+        if (result.license === "moved") parts.push("licence déplacée");
+        else if (result.license === "merged") parts.push("licence fusionnée");
+        else if (result.license === "already_new") parts.push("licence déjà sur le nouveau MAC");
+        else parts.push("licence absente");
+        parts.push(`${result.playlists ?? 0} envoi(s)`);
+        parts.push(`${result.servers ?? 0} serveur(s) local(aux)`);
+        if (result.license === "missing") {
+          toast(
+            `Transfert terminé (${parts.join(", ")}), mais aucune licence n’a été trouvée. ` +
+            "Ajoutez une licence pour le nouveau MAC avant de redémarrer le boîtier.",
+            true,
+          );
+        } else {
+          toast(`Transfert terminé : ${parts.join(", ")}. Redémarrez le boîtier.`);
+        }
+        await load();
+      } catch (error) {
+        const message = String(error?.message || error);
+        if (/PGRST202|Could not find the function|no matches were found/i.test(message)) {
+          transferMessage(
+            "Fonction absente : exécutez docs/DEVICE_TRANSFER.sql dans Supabase, puis réessayez.",
+            true,
+          );
+        } else if (/old device not found/i.test(message)) {
+          transferMessage("Ancien boîtier introuvable : vérifiez l’identifiant.", true);
+        } else if (/access denied/i.test(message)) {
+          transferMessage("Accès refusé : reconnectez-vous en administrateur.", true);
+        } else {
+          transferMessage("Transfert impossible : " + message, true);
+        }
+      } finally {
+        submit.disabled = false;
+      }
     }
 
     async function saveEdit(event) {
@@ -530,6 +652,10 @@
           },
           { label: "Modifier", action: () => openEdit(item) },
           {
+            label: "Transférer vers un nouveau MAC",
+            action: () => openTransfer(item),
+          },
+          {
             label: "Copier",
             action: async () => {
               try {
@@ -675,6 +801,9 @@
     $("addForm").addEventListener("submit", addLicense);
     $("editForm").addEventListener("submit", saveEdit);
     $("editCancel").addEventListener("click", () => $("editDialog").close());
+    $("transferForm").addEventListener("submit", transferDevice);
+    $("transferCancel").addEventListener("click", () => $("transferDialog").close());
+    $("transferOpen").addEventListener("click", () => openTransfer());
     for (const [container, input, hint] of [
       ["expiryPresets", "expires", "expiryHint"],
       ["editExpiryPresets", "editExpires", "editExpiryHint"],
