@@ -193,9 +193,11 @@
       <input id="transferKey" class="mono" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="off" required />
       <p class="muted" style="margin:10px 0 0;font-size:12.5px;line-height:1.45">
         ⚠️ L’ancien identifiant ne sera plus actif. Les serveurs locaux sont
-        copiés dans les envois en attente du nouveau boîtier.
-        Redémarrez ensuite l’application du boîtier (ou utilisez
-        « Compte → Recevoir une playlist »).
+        copiés dans les envois en attente du nouveau boîtier. La Device Key doit
+        être celle du <strong>nouveau</strong> boîtier (écran d’activation ou
+        « Compte »), jamais celle de l’ancien : une clé erronée laisse les
+        serveurs invisibles dans l’application. Redémarrez ensuite le boîtier
+        (ou utilisez « Compte → Recevoir une playlist »).
       </p>
       <p id="transferMsg" style="margin:10px 0 0;font-size:13px;min-height:18px"></p>
       <div class="row" style="margin-top:18px;justify-content:flex-end">

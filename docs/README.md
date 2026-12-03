@@ -181,7 +181,8 @@ Le transfert :
 - transforme les serveurs locaux de l’ancien boîtier en envois en attente pour
   le nouveau, afin qu’ils soient réimportés au démarrage ;
 - déplace les envois du panneau et les remet en attente ;
-- installe la nouvelle Device Key comme clé courante du nouveau MAC ;
+- aligne la nouvelle Device Key sur les envois du nouveau MAC (aucun override
+  n’est créé : le boîtier garde la clé qu’il affiche) ;
 - annule les commandes en attente de l’ancienne installation (leurs `local_id`
   ne sont plus valides) ;
 - conserve les anciennes lignes `device_servers` comme sauvegarde.
@@ -190,8 +191,12 @@ Le transfert :
 > transfert : cette action ne met à jour que la table `licenses` et ne déplace
 > pas les serveurs. Utilisez toujours **Transférer vers un nouveau MAC**.
 
-> La nouvelle Device Key doit être copiée exactement depuis le boîtier. Si elle
-> est erronée, le boîtier ne pourra pas récupérer les envois en attente.
+> La nouvelle Device Key doit être copiée exactement depuis le boîtier, pas
+> depuis l’ancien ni depuis une note. Si elle est erronée, le boîtier ne pourra
+> pas récupérer les envois en attente. Pour corriger après coup, alignez
+> `remote_playlists.device_key` et `device_servers.device_key` sur la clé
+> réellement affichée par le boîtier, puis supprimez l’éventuel override du
+> nouveau MAC.
 
 ## 8. Vérification de licence (Edge Function `quick-handler`)
 

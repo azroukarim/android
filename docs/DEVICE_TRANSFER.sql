@@ -22,7 +22,6 @@ declare
   v_old_fp text := upper(trim(coalesce(p_old_fingerprint, '')));
   v_new_fp text := upper(trim(coalesce(p_new_fingerprint, '')));
   v_new_key text := trim(coalesce(p_new_key, ''));
-  v_old_key text;
   v_old_id uuid;
   v_old_active boolean;
   v_old_expires timestamptz;
@@ -74,27 +73,6 @@ begin
     raise exception 'old device not found';
   end if;
 
-  -- Clé de l'ancien boîtier : override prioritaire, puis serveurs remontés,
-  -- puis envois du panneau. Elle sert de previous_key pour le portail.
-  select o.device_key into v_old_key
-  from public.device_key_overrides o
-  where lower(o.device_fingerprint) = lower(v_old_fp);
-  if v_old_key is null then
-    select r.device_key into v_old_key
-    from public.remote_playlists r
-    where lower(r.device_fingerprint) = lower(v_old_fp)
-    order by r.created_at desc
-    limit 1;
-  end if;
-  if v_old_key is null then
-    select s.device_key into v_old_key
-    from public.device_servers s
-    where lower(s.device_fingerprint) = lower(v_old_fp)
-    order by s.updated_at desc
-    limit 1;
-  end if;
-  v_old_key := coalesce(trim(v_old_key), '');
-
   -- Licence : on déplace l'ancienne, ou on fusionne avec celle déjà présente
   -- sous le nouveau MAC. Si l'ancienne a déjà été renommée à la main vers le
   -- nouveau MAC, on ne fait rien et on le signale.
@@ -136,20 +114,14 @@ begin
     v_license := 'already_new';
   end if;
 
-  -- La clé affichée par le nouveau boîtier devient la clé courante du nouveau
-  -- MAC. L'ancienne clé reste acceptée comme previous_key pour le portail.
-  insert into public.device_key_overrides
-    (device_fingerprint, device_key, previous_key, created_at, updated_at)
-  values
-    (v_new_fp, v_new_key, v_old_key, now(), now())
-  on conflict (device_fingerprint) do update
-    set device_key = excluded.device_key,
-        previous_key = excluded.previous_key,
-        updated_at = now();
-
+  -- La clé saisie doit être exactement celle affichée par le nouveau boîtier.
+  -- On ne crée volontairement pas d'override : le boîtier ne peut pas deviner
+  -- une clé saisie par l'administrateur, et un override erroné bloquerait aussi
+  -- l'accès au portail avec la vraie clé. On supprime donc les overrides des
+  -- deux MAC ; le boîtier garde la clé qu'il affiche et les envois sont alignés
+  -- dessus (p_new_key doit être cette clé).
   delete from public.device_key_overrides o
-  where lower(o.device_fingerprint) = lower(v_old_fp)
-    and o.device_fingerprint <> v_new_fp;
+  where lower(o.device_fingerprint) in (lower(v_old_fp), lower(v_new_fp));
 
   -- Les serveurs configurés localement sur l'ancien boîtier ne vivent que
   -- dans device_servers (miroir). On les transforme en envois en attente pour
