@@ -33,6 +33,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "abi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a")
+                    "cacheDir" -> result.success(cacheDir.absolutePath)
                     "canInstall" -> result.success(canInstallPackages())
                     "openInstallSettings" -> result.success(openInstallSettings())
                     "install" -> installApk(call.argument<String>("path"), result)

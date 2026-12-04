@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 
 /// Single source of truth for the version shown across the UI.
-const String kAppVersion = '5.3.134';
+const String kAppVersion = '5.3.135';
 
 const kBg = Color(0xFF070713);
 const kPanel = Color(0xFF12111E);

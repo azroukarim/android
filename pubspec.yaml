@@ -1,7 +1,7 @@
 ﻿name: myiptv_pro
 description: "Streamplayer - IPTV player for Android TV"
 publish_to: 'none'
-version: 5.3.134+11756
+version: 5.3.135+11757
 
 environment:
   sdk: ^3.11.5
@@ -25,6 +25,13 @@ dependencies:
   video_player: ^2.11.1
   wakelock_plus: ^1.2.0
   qr_flutter: ^4.1.0
+
+dependency_overrides:
+  # path_provider_android 2.3.x is a Dart/JNI implementation that this build
+  # never registers, so every getTemporaryDirectory() call throws
+  # MissingPluginException. Pin the last native implementation (classic
+  # MethodChannel plugin) so file access keeps working on Android TV boxes.
+  path_provider_android: 2.2.23
 
 dev_dependencies:
   flutter_test:

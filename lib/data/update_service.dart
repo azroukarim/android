@@ -207,6 +207,24 @@ class UpdateService {
   static bool isValidSha256(String value) =>
       _sha256Pattern.hasMatch(value.trim());
 
+  /// Directory exposed by FileProvider so the APK can be installed.
+  ///
+  /// The native cache path is asked first: the updater must keep working even
+  /// when a path plugin is unavailable, otherwise a bad release could never
+  /// update itself again.
+  Future<Directory> _updatesDirectory() async {
+    try {
+      final cache = await _channel.invokeMethod<String>('cacheDir');
+      if (cache != null && cache.isNotEmpty) {
+        return Directory('$cache${Platform.pathSeparator}updates');
+      }
+    } catch (_) {
+      // Fall back to path_provider below.
+    }
+    final temp = await getTemporaryDirectory();
+    return Directory('${temp.path}${Platform.pathSeparator}updates');
+  }
+
   /// Downloads and verifies the APK, reporting byte progress.
   ///
   /// A failed verification is retried once: large downloads occasionally
@@ -215,8 +233,7 @@ class UpdateService {
     UpdateFile file, {
     void Function(int received, int total)? onProgress,
   }) async {
-    final temp = await getTemporaryDirectory();
-    final directory = Directory('${temp.path}${Platform.pathSeparator}updates');
+    final directory = await _updatesDirectory();
     await directory.create(recursive: true);
     final target = File(
       '${directory.path}${Platform.pathSeparator}${file.safeName}',
@@ -230,7 +247,9 @@ class UpdateService {
         await _downloadTo(file.url, target, onProgress);
         if (!canVerify) return target;
         final digest = await sha256.bind(target.openRead()).first;
-        if (digest.toString().toLowerCase() == expected) return target;
+        if (digest.toString().toLowerCase() == expected) {
+          return target;
+        }
         lastError = const UpdateChecksumException();
       } catch (error) {
         lastError = error;

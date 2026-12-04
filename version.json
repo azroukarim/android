@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "022813549b16f9969204d60b5a07b655c6156c01ac06faa56f107bdb5505aea7",
-            "name": "Streamplayer_v5.3.134_x86_64.apk"
+            "sha256": "38d594b846a205665f4c962fcb9c559b3a7f38767cf6f9a2768225c5b4f20651",
+            "name": "Streamplayer_v5.3.135_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "06ad1e688e39207eb24f414c2f4f74d9ab36d6ffa6f3f079f57c18281272eb41",
-            "name": "Streamplayer_v5.3.134_arm64.apk"
+            "sha256": "fc4552a41a99a50523db8af6b0c87528e3940b5261f42cef8546d9af00911c3c",
+            "name": "Streamplayer_v5.3.135_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "f8f31f81f9f24ed800b2d306013184e37741fbcba2b70ed085a167ebdfdb5ac0",
-            "name": "Streamplayer_v5.3.134_arm32.apk"
+            "sha256": "7492a159776a4f8172c5771b5cfd1711b1e83666fd8b799dab02843275ee9afb",
+            "name": "Streamplayer_v5.3.135_arm32.apk"
         }
     },
-    "version": "5.3.134",
-    "notes": "Version 5.3.134 : nouveau reglage Contenu adulte dans Parametres pour afficher ou masquer les categories et chaines adultes (+18/XXX) du serveur. Le contenu est masque par defaut et le choix est conserve sur l'appareil."
+    "version": "5.3.135",
+    "notes": "Version 5.3.135 : corrige le telechargement des mises a jour et restaure l'acces fichiers sur les boitiers TV. Le reglage Contenu adulte de la 5.3.134 reste disponible."
 }

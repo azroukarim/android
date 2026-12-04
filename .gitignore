@@ -4,6 +4,7 @@ Streamplayer_*_universal.apk
 
 # Flutter/Dart build artifacts from the checked-in source tree
 .dart_tool/
+.flutter-plugins-dependencies
 /build/
 /coverage/
 /android/.gradle/
