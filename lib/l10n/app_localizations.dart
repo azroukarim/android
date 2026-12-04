@@ -345,6 +345,16 @@ const Map<String, String> _en = {
   // Updates -----------------------------------------------------------------
   'settings.update': 'UPDATE',
   'settings.updateDesc': 'Version {version} · check for a new release',
+  'settings.adult': 'ADULT CONTENT',
+  'settings.adultDesc': 'Hide or show adult channels/categories',
+  'adult.title': 'Adult content',
+  'adult.sub': 'Show or hide +18 channels and categories',
+  'adult.show': 'Show adult content',
+  'adult.hide': 'Hide adult content',
+  'adult.visible': 'Visible in lists',
+  'adult.hidden': 'Hidden from lists',
+  'adult.note':
+      'This only affects categories/channels whose names are marked as adult (+18/XXX).',
   'update.title': 'Update available',
   'update.body':
       'Streamplayer {version} is available. You are using {current}.',
@@ -603,6 +613,16 @@ const Map<String, String> _fr = {
   // Updates -----------------------------------------------------------------
   'settings.update': 'MISE À JOUR',
   'settings.updateDesc': 'Version {version} · vérifier les mises à jour',
+  'settings.adult': 'CONTENU ADULTE',
+  'settings.adultDesc': 'Masquer ou afficher les chaînes/catégories adultes',
+  'adult.title': 'Contenu adulte',
+  'adult.sub': 'Afficher ou masquer les chaînes et catégories +18',
+  'adult.show': 'Afficher le contenu adulte',
+  'adult.hide': 'Masquer le contenu adulte',
+  'adult.visible': 'Visible dans les listes',
+  'adult.hidden': 'Masqué des listes',
+  'adult.note':
+      'Cela concerne uniquement les catégories/chaînes dont le nom est marqué adulte (+18/XXX).',
   'update.title': 'Mise à jour disponible',
   'update.body':
       'Streamplayer {version} est disponible. Vous utilisez la version {current}.',
@@ -861,6 +881,16 @@ const Map<String, String> _es = {
   // Updates -----------------------------------------------------------------
   'settings.update': 'ACTUALIZAR',
   'settings.updateDesc': 'Versión {version} · buscar una nueva versión',
+  'settings.adult': 'CONTENIDO ADULTO',
+  'settings.adultDesc': 'Ocultar o mostrar canales/categorías para adultos',
+  'adult.title': 'Contenido adulto',
+  'adult.sub': 'Mostrar u ocultar canales y categorías +18',
+  'adult.show': 'Mostrar contenido adulto',
+  'adult.hide': 'Ocultar contenido adulto',
+  'adult.visible': 'Visible en las listas',
+  'adult.hidden': 'Oculto de las listas',
+  'adult.note':
+      'Esto solo afecta a categorías/canales cuyo nombre está marcado como adulto (+18/XXX).',
   'update.title': 'Actualización disponible',
   'update.body':
       'Streamplayer {version} está disponible. Estás usando la versión {current}.',

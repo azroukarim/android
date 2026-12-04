@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.133
+# Streamplayer - build 5.3.134
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.133_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.133_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.134_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.134_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.133_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.133_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.134_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.134_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.133_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.133_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.134_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.134_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -135,6 +135,15 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.134
+
+- **Réglage du contenu adulte.** Dans **Paramètres → CONTENU ADULTE**, un menu
+  permet d'afficher ou de masquer les catégories et chaînes adultes (+18/XXX)
+  présentes sur le serveur. Le contenu est masqué par défaut et le choix est
+  conservé sur l'appareil.
+- La détection couvre les libellés adultes en français, anglais, espagnol et
+  arabe, ainsi que les notations 18+ / +18.
 
 ## Nouveautés 5.3.133
 

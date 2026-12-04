@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'data/adult_content_service.dart';
 import 'data/license_service.dart';
 import 'data/player_engine.dart';
 import 'data/refresh_service.dart';
@@ -72,6 +73,7 @@ Future<void> main() async {
   await PlayerEngineService.I.load();
   await LocaleService.I.load();
   await WeatherService.I.load();
+  await AdultContentService.I.load();
   await WebAdmin.I.start();
   runApp(LicenseGate(childBuilder: () => const AppRoot()));
   // Restore the last active playlist in the background: first frame is shown

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' as intl;
 
+import '../data/adult_content_service.dart';
 import '../data/playback.dart';
 import '../data/player_engine.dart';
 import '../data/refresh_service.dart';
@@ -174,6 +175,32 @@ class SettingsScreen extends StatelessWidget {
                                                       const WeatherScreen(),
                                                 ),
                                               ),
+                                        );
+                                      },
+                                    ),
+                                    ValueListenableBuilder<bool>(
+                                      valueListenable:
+                                          AdultContentService.I.showAdult,
+                                      builder: (context, showAdult, _) {
+                                        return _SettingsTile(
+                                          icon: showAdult
+                                              ? Icons.visibility_rounded
+                                              : Icons.visibility_off_rounded,
+                                          title: S
+                                              .of(context)
+                                              .t('settings.adult'),
+                                          subtitle: S.of(context).t(
+                                            showAdult
+                                                ? 'adult.visible'
+                                                : 'adult.hidden',
+                                          ),
+                                          onTap: () =>
+                                              Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const AdultContentScreen(),
+                                            ),
+                                          ),
                                         );
                                       },
                                     ),
@@ -1438,6 +1465,194 @@ class _SettingsHeader extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Settings → Adult content. Shows a simple menu to hide/show adult channels
+/// and categories. Hidden by default.
+class AdultContentScreen extends StatelessWidget {
+  const AdultContentScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const AppBackdrop(),
+          SafeArea(
+            child: Column(
+              children: [
+                _SettingsHeader(
+                  title: S.of(context).t('adult.title'),
+                  subtitle: S.of(context).t('adult.sub'),
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 820),
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: AdultContentService.I.showAdult,
+                        builder: (context, showAdult, _) {
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _AdultOptionTile(
+                                icon: Icons.visibility_off_rounded,
+                                title: S.of(context).t('adult.hide'),
+                                subtitle: S.of(context).t('adult.hidden'),
+                                selected: !showAdult,
+                                autofocus: !showAdult,
+                                onTap: () async {
+                                  await AdultContentService.I
+                                      .setShowAdult(false);
+                                  if (context.mounted) {
+                                    Navigator.of(context).pop();
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 18),
+                              _AdultOptionTile(
+                                icon: Icons.visibility_rounded,
+                                title: S.of(context).t('adult.show'),
+                                subtitle: S.of(context).t('adult.visible'),
+                                selected: showAdult,
+                                autofocus: showAdult,
+                                onTap: () async {
+                                  await AdultContentService.I
+                                      .setShowAdult(true);
+                                  if (context.mounted) {
+                                    Navigator.of(context).pop();
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 22),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 24),
+                                child: Text(
+                                  S.of(context).t('adult.note'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: kDim,
+                                    fontSize: 13,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                const _BottomHint(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdultOptionTile extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final bool autofocus;
+  final VoidCallback onTap;
+
+  const _AdultOptionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.autofocus,
+    required this.onTap,
+  });
+
+  @override
+  State<_AdultOptionTile> createState() => _AdultOptionTileState();
+}
+
+class _AdultOptionTileState extends State<_AdultOptionTile> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvFocus(
+      autofocus: widget.autofocus,
+      onActivate: widget.onTap,
+      onFocusChange: (value) => setState(() => _focused = value),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 130),
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 96),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+          decoration: BoxDecoration(
+            gradient: kTileGradient,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: _focused || widget.selected
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.10),
+              width: _focused || widget.selected ? 2.5 : 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+              if (_focused || widget.selected)
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.20),
+                  blurRadius: 22,
+                  spreadRadius: 1,
+                ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Icon(widget.icon, color: Colors.white, size: 34),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.subtitle,
+                      style: const TextStyle(color: kDim, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.selected)
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: kAccent,
+                  size: 24,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

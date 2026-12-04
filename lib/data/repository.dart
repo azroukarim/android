@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../l10n/app_localizations.dart';
+import 'adult_content_service.dart';
 import 'catalog_service.dart';
 import 'history_service.dart';
 import 'm3u_parser.dart';
@@ -948,12 +949,12 @@ class Repository {
       MediaCategory(
         kNewCategoryId,
         S.current.t('category.new'),
-        count: CatalogService.I.newItems(kind).length,
+        count: _filterAdultItems(CatalogService.I.newItems(kind)).length,
       ),
       MediaCategory(
         kRecentCategoryId,
         S.current.t('category.recent'),
-        count: HistoryService.I.recentItems(kind).length,
+        count: _filterAdultItems(HistoryService.I.recentItems(kind)).length,
       ),
     ];
 
@@ -963,7 +964,25 @@ class Repository {
         : list
             .where((category) => selected.contains(category.id))
             .toList();
-    return [...smart, ...visible];
+    final filtered = _filterAdultCategories(visible);
+    return [...smart, ...filtered];
+  }
+
+  List<MediaCategory> _filterAdultCategories(List<MediaCategory> list) {
+    if (AdultContentService.I.showAdult.value) return list;
+    return list
+        .where((c) => !AdultContentService.I.isAdultName(c.name))
+        .toList();
+  }
+
+  /// Hides individual items whose name is marked adult. Paginated provider
+  /// lists are intentionally left untouched here (filtering after pagination
+  /// would break the offset); their adult bouquets are already hidden above.
+  List<MediaItem> _filterAdultItems(List<MediaItem> list) {
+    if (AdultContentService.I.showAdult.value) return list;
+    return list
+        .where((item) => !AdultContentService.I.isAdultName(item.name))
+        .toList();
   }
 
   /// Unfiltered bouquets of [kind] for the active playlist.
@@ -971,18 +990,18 @@ class Repository {
     final api = _api;
     if (api != null) {
       final cached = _categoryListCache[kind];
-      if (cached != null) return cached;
+      if (cached != null) return _filterAdultCategories(cached);
       final list = await api.categories(kind);
       _categoryListCache[kind] = list;
-      return list;
+      return _filterAdultCategories(list);
     }
     final stalker = _stalker;
     if (stalker != null) {
       final cached = _categoryListCache[kind];
-      if (cached != null) return cached;
+      if (cached != null) return _filterAdultCategories(cached);
       final list = await stalker.categories(kind);
       _categoryListCache[kind] = list;
-      return list;
+      return _filterAdultCategories(list);
     }
     final db = await _openDb();
     final rows = await db.rawQuery(
@@ -991,7 +1010,7 @@ class Repository {
       'WHERE c.kind = ? GROUP BY c.id ORDER BY MIN(i.id) ASC, c.name COLLATE NOCASE',
       [kind.key],
     );
-    return rows
+    final list = rows
         .map(
           (r) => MediaCategory(
             r['id'].toString(),
@@ -1000,6 +1019,7 @@ class Repository {
           ),
         )
         .toList();
+    return _filterAdultCategories(list);
   }
 
   /// Number of items per category, used to show counts next to bouquets.
@@ -1047,7 +1067,7 @@ class Repository {
       final source = categoryId == kNewCategoryId
           ? CatalogService.I.newItems(kind)
           : HistoryService.I.recentItems(kind);
-      return source.skip(offset).take(limit).toList();
+      return _filterAdultItems(source).skip(offset).take(limit).toList();
     }
     final api = _api;
     if (api != null) {
@@ -1107,14 +1127,16 @@ class Repository {
         _allCache[kind] = all;
       }
       final lower = q.toLowerCase();
-      return all
+      final matches = all
           .where((e) => e.name.toLowerCase().contains(lower))
-          .take(limit)
           .toList();
+      return _filterAdultItems(matches).take(limit).toList();
     }
     final stalker = _stalker;
     if (stalker != null) {
-      return stalker.search(kind, q, limit: limit);
+      return _filterAdultItems(
+        await stalker.search(kind, q, limit: limit),
+      );
     }
     final db = await _openDb();
     final rows = await db.query(
@@ -1124,7 +1146,7 @@ class Repository {
       orderBy: 'name COLLATE NOCASE',
       limit: limit,
     );
-    return rows.map(_rowToItem).toList();
+    return _filterAdultItems(rows.map(_rowToItem).toList());
   }
 
   Future<List<MediaItem>> episodes(MediaItem item) async {
