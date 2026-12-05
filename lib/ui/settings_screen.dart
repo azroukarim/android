@@ -35,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(48, 18, 48, 28),
+                    padding: const EdgeInsets.fromLTRB(48, 12, 48, 28),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 980),
@@ -518,7 +518,7 @@ class LanguageScreen extends StatelessWidget {
                 ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(48, 18, 48, 28),
+                    padding: const EdgeInsets.fromLTRB(48, 12, 48, 28),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 980),
@@ -1429,42 +1429,56 @@ class _SettingsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Compact single-line header: keeps the back action, page title and
+    // version subtitle on one row so the content gets most of the screen.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(34, 20, 34, 8),
-      child: Row(
-        children: [
-          TvFocus(
-            autofocus: false,
-            onActivate: () => Navigator.of(context).maybePop(),
-            underline: true,
-            child: GestureDetector(
-              onTap: () => Navigator.of(context).maybePop(),
-              child: const Padding(
-                padding: EdgeInsets.all(8),
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  color: Colors.white,
-                  size: 30,
+      padding: const EdgeInsets.fromLTRB(48, 8, 48, 2),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: Row(
+            children: [
+              TvFocus(
+                autofocus: false,
+                onActivate: () => Navigator.of(context).maybePop(),
+                underline: true,
+                child: GestureDetector(
+                  onTap: () => Navigator.of(context).maybePop(),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Icon(
+                      Icons.arrow_back_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+              const SizedBox(width: 8),
               Text(
                 title,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 27,
+                  fontSize: 24,
+                  height: 1,
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              Text(subtitle, style: const TextStyle(color: kDim, fontSize: 13)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: kDim, fontSize: 12),
+                  ),
+                ),
+              ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
