@@ -24,19 +24,15 @@ class SubtitleSettings {
   const SubtitleSettings({
     this.autoDownload = true,
     this.languages = 'ar',
-    this.openSubtitlesKey = defaultOpenSubtitlesKey,
-    this.openSubtitlesUser = defaultOpenSubtitlesUser,
-    this.openSubtitlesPass = defaultOpenSubtitlesPass,
-    this.subdlKey = defaultSubdlKey,
+    this.openSubtitlesKey = '',
+    this.openSubtitlesUser = '',
+    this.openSubtitlesPass = '',
+    this.subdlKey = '',
   });
 
-  // Accounts supplied by the box owner. They can be replaced at any time from
-  // the web admin; these values are the factory defaults.
-  static const String defaultOpenSubtitlesKey =
-      'k8ul7TP6mD9tfMZmVMagrEjoI85tin4T';
-  static const String defaultOpenSubtitlesUser = 'karimsat';
-  static const String defaultOpenSubtitlesPass = 'Atlas4040@';
-  static const String defaultSubdlKey = 'PCRyWWmyr1eroHywaxsFXH9UxqiLCPvu';
+  // No provider account is bundled with the app. The box owner enters their
+  // own OpenSubtitles/SubDL credentials from the local web admin; they are
+  // stored only on that device.
 
   List<String> get languageList {
     final list = languages
@@ -87,10 +83,10 @@ class SubtitleSettings {
           ? json['auto'] as bool
           : json['auto']?.toString() != 'false',
       languages: languages.isEmpty ? 'ar' : languages,
-      openSubtitlesKey: str('opensubtitles_key', defaultOpenSubtitlesKey),
-      openSubtitlesUser: str('opensubtitles_user', defaultOpenSubtitlesUser),
-      openSubtitlesPass: str('opensubtitles_pass', defaultOpenSubtitlesPass),
-      subdlKey: str('subdl_key', defaultSubdlKey),
+      openSubtitlesKey: str('opensubtitles_key', ''),
+      openSubtitlesUser: str('opensubtitles_user', ''),
+      openSubtitlesPass: str('opensubtitles_pass', ''),
+      subdlKey: str('subdl_key', ''),
     );
   }
 }
@@ -125,6 +121,8 @@ class SubtitleService {
   static const String _userAgent = 'Streamplayer v5.3.43';
   static const String _osBase = 'https://api.opensubtitles.com/api/v1';
   static const String _sdDownloadBase = 'https://dl.subdl.com';
+  static const String _prefsKey = 'subtitles.settings';
+  static const String _credentialsResetKey = 'subtitles.credentials.reset.v137';
 
   final ValueNotifier<SubtitleSettings> settings = ValueNotifier(
     const SubtitleSettings(),
@@ -140,7 +138,7 @@ class SubtitleService {
     _loaded = true;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('subtitles.settings');
+      final raw = prefs.getString(_prefsKey);
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw);
         if (decoded is Map) {
@@ -149,16 +147,42 @@ class SubtitleService {
           );
         }
       }
+      // 5.3.137 security cleanup: earlier builds embedded the owner's
+      // provider accounts and may have saved them on the box. Wipe the
+      // provider credentials once, while keeping the language and automatic
+      // download preferences.
+      if (!(prefs.getBool(_credentialsResetKey) ?? false)) {
+        final cleaned = settings.value.copyWith(
+          openSubtitlesKey: '',
+          openSubtitlesUser: '',
+          openSubtitlesPass: '',
+          subdlKey: '',
+        );
+        settings.value = cleaned;
+        _osToken = null;
+        _osTokenAt = DateTime.fromMillisecondsSinceEpoch(0);
+        await prefs.setString(_prefsKey, jsonEncode(cleaned.toJson()));
+        await prefs.setBool(_credentialsResetKey, true);
+      }
     } catch (_) {
-      // Keep the built-in defaults.
+      // Keep the empty defaults.
     }
   }
 
   Future<void> save(SubtitleSettings value) async {
+    final previous = settings.value;
+    if (previous.openSubtitlesKey != value.openSubtitlesKey ||
+        previous.openSubtitlesUser != value.openSubtitlesUser ||
+        previous.openSubtitlesPass != value.openSubtitlesPass) {
+      // Never keep an authenticated session after its credentials change or
+      // are removed from the web admin.
+      _osToken = null;
+      _osTokenAt = DateTime.fromMillisecondsSinceEpoch(0);
+    }
     settings.value = value;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('subtitles.settings', jsonEncode(value.toJson()));
+      await prefs.setString(_prefsKey, jsonEncode(value.toJson()));
     } catch (_) {
       // The settings stay active for this session even if storage fails.
     }

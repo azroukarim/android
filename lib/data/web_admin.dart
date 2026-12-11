@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../theme.dart';
 import 'license_service.dart';
 import 'repository.dart';
 import 'stalker_api.dart';
@@ -95,7 +96,9 @@ class WebAdmin {
       if (request.method == 'GET' && path == '/api/subtitles') {
         await _json(request.response, {
           'ok': true,
-          'settings': SubtitleService.I.settings.value.toJson(),
+          'settings': _publicSubtitleSettings(
+            SubtitleService.I.settings.value,
+          ),
         });
         return;
       }
@@ -169,11 +172,48 @@ class WebAdmin {
         return;
       }
       if (request.method == 'POST' && path == '/api/subtitles') {
-        final settings = SubtitleSettings.fromJson(map);
+        final current = SubtitleService.I.settings.value;
+        final clear = map['clear_credentials'] == true;
+        String keep(String incoming, String currentValue) {
+          final value = incoming.trim();
+          return value.isEmpty ? currentValue : value;
+        }
+
+        final base = current.copyWith(
+          autoDownload: map['auto'] is bool ? map['auto'] as bool : null,
+          languages: (map['languages']?.toString().trim().isNotEmpty ?? false)
+              ? map['languages'].toString().trim()
+              : null,
+        );
+        final settings = clear
+            ? base.copyWith(
+                openSubtitlesKey: '',
+                openSubtitlesUser: '',
+                openSubtitlesPass: '',
+                subdlKey: '',
+              )
+            : base.copyWith(
+                openSubtitlesKey: keep(
+                  map['opensubtitles_key']?.toString() ?? '',
+                  current.openSubtitlesKey,
+                ),
+                openSubtitlesUser: keep(
+                  map['opensubtitles_user']?.toString() ?? '',
+                  current.openSubtitlesUser,
+                ),
+                openSubtitlesPass:
+                    (map['opensubtitles_pass']?.toString() ?? '').isEmpty
+                    ? current.openSubtitlesPass
+                    : map['opensubtitles_pass'].toString(),
+                subdlKey: keep(
+                  map['subdl_key']?.toString() ?? '',
+                  current.subdlKey,
+                ),
+              );
         await SubtitleService.I.save(settings);
         await _json(request.response, {
           'ok': true,
-          'settings': settings.toJson(),
+          'settings': _publicSubtitleSettings(settings),
         });
         return;
       }
@@ -678,22 +718,42 @@ class WebAdmin {
     await response.close();
   }
 
+  /// Subtitle settings exposed to the LAN page. Secrets (API keys and the
+  /// OpenSubtitles password) never leave the box; the page only learns whether
+  /// a value is already saved so it can show a "leave blank to keep" hint.
+  static Map<String, dynamic> _publicSubtitleSettings(
+    SubtitleSettings settings,
+  ) {
+    return {
+      'auto': settings.autoDownload,
+      'languages': settings.languages,
+      'opensubtitles_user_set': settings.openSubtitlesUser.isNotEmpty,
+      'opensubtitles_key_set': settings.openSubtitlesKey.isNotEmpty,
+      'opensubtitles_pass_set': settings.openSubtitlesPass.isNotEmpty,
+      'subdl_key_set': settings.subdlKey.isNotEmpty,
+    };
+  }
+
   Future<void> _html(HttpResponse response) async {
     response.headers.contentType = ContentType.html;
     final identity = await _identity();
     final encoded = jsonEncode(identity).replaceAll('<', r'\u003c');
     response.write(
-      _page.replaceFirst(
-        '/*__IDENTITY__*/',
-        'const DEVICE_INFO = $encoded;',
-      ),
+      _page
+          .replaceFirst(
+            '/*__IDENTITY__*/',
+            'const DEVICE_INFO = $encoded;',
+          )
+          .replaceAll('__APP_VERSION__', kAppVersion),
     );
     await response.close();
   }
 
   Future<void> _subtitlesHtml(HttpResponse response) async {
     response.headers.contentType = ContentType.html;
-    response.write(_subtitlesPage);
+    response.write(
+      _subtitlesPage.replaceAll('__APP_VERSION__', kAppVersion),
+    );
     await response.close();
   }
 
@@ -850,7 +910,7 @@ class WebAdmin {
     <div class="header-meta">
       <span class="status-dot"></span>
       <span>Web admin</span>
-      <span class="version-pill">v5.3.132</span>
+      <span class="version-pill">v__APP_VERSION__</span>
     </div>
   </div>
 </header>
@@ -956,7 +1016,7 @@ class WebAdmin {
 
 <footer class="site-footer">
   <div class="footer-inner">
-    <div class="footer-brand"><strong>Stream<span>player</span></strong><span class="muted">v5.3.132</span></div>
+    <div class="footer-brand"><strong>Stream<span>player</span></strong><span class="muted">v__APP_VERSION__</span></div>
     <div class="muted">Xtream · M3U · MAG playlists · manage them from any browser</div>
   </div>
 </footer>
@@ -1359,7 +1419,7 @@ load();
     <div class="header-meta">
       <span class="status-dot"></span>
       <span>Web admin</span>
-      <span class="version-pill">v5.3.132</span>
+      <span class="version-pill">v__APP_VERSION__</span>
     </div>
   </div>
 </header>
@@ -1389,19 +1449,19 @@ load();
       </div>
 
       <h3>OpenSubtitles</h3>
-      <p class="hint">Tried first. An account is required for downloads; search works with the API key alone.</p>
+      <p class="hint">Tried first. An account is required for downloads; search works with the API key alone. No account is bundled with the app.</p>
       <div class="grid">
         <div class="field span2">
           <label for="os_key">API key</label>
-          <input id="os_key" autocomplete="off" spellcheck="false">
+          <input id="os_key" autocomplete="off" spellcheck="false" placeholder="Paste your OpenSubtitles API key">
         </div>
         <div class="field">
           <label for="os_user">Username</label>
-          <input id="os_user" autocomplete="off" spellcheck="false">
+          <input id="os_user" autocomplete="off" spellcheck="false" placeholder="OpenSubtitles username">
         </div>
         <div class="field">
           <label for="os_pass">Password</label>
-          <input id="os_pass" type="password" autocomplete="off">
+          <input id="os_pass" type="password" autocomplete="new-password" placeholder="OpenSubtitles password">
         </div>
       </div>
 
@@ -1410,14 +1470,16 @@ load();
       <div class="grid">
         <div class="field span2">
           <label for="sd_key">API key</label>
-          <input id="sd_key" autocomplete="off" spellcheck="false">
+          <input id="sd_key" autocomplete="off" spellcheck="false" placeholder="Paste your SubDL API key">
         </div>
       </div>
 
       <div class="row">
         <button class="primary" type="submit">Save settings</button>
         <button class="ghost" type="button" id="reload">Reload</button>
+        <button class="danger" type="button" id="clearCreds">Remove saved accounts</button>
       </div>
+      <p class="hint" style="margin-top:8px">Saved keys and passwords are never sent back to the browser. Leave a secret field empty to keep its current value.</p>
       <p id="msg"></p>
 
       <div class="test-box">
@@ -1449,12 +1511,18 @@ load();
 
 <footer class="site-footer">
   <div class="footer-inner">
-    <div class="footer-brand"><strong>Stream<span>player</span></strong><span class="muted">v5.3.132</span></div>
+    <div class="footer-brand"><strong>Stream<span>player</span></strong><span class="muted">v__APP_VERSION__</span></div>
     <div class="muted">Subtitles · OpenSubtitles &amp; SubDL · manage them from any browser</div>
   </div>
 </footer>
 <script>
 const $ = (id) => document.getElementById(id);
+
+function secretField(id, isSet, placeholder) {
+  const input = $(id);
+  input.value = '';
+  input.placeholder = isSet ? 'Saved - leave blank to keep' : placeholder;
+}
 
 async function load() {
   try {
@@ -1463,10 +1531,10 @@ async function load() {
     const s = data.settings || {};
     $('auto').checked = s.auto !== false;
     $('languages').value = s.languages || 'ar';
-    $('os_key').value = s.opensubtitles_key || '';
-    $('os_user').value = s.opensubtitles_user || '';
-    $('os_pass').value = s.opensubtitles_pass || '';
-    $('sd_key').value = s.subdl_key || '';
+    secretField('os_user', s.opensubtitles_user_set, 'OpenSubtitles username');
+    secretField('os_key', s.opensubtitles_key_set, 'Paste your OpenSubtitles API key');
+    secretField('os_pass', s.opensubtitles_pass_set, 'OpenSubtitles password');
+    secretField('sd_key', s.subdl_key_set, 'Paste your SubDL API key');
   } catch (err) {
     const msg = $('msg');
     msg.className = 'err';
@@ -1475,6 +1543,32 @@ async function load() {
 }
 
 $('reload').addEventListener('click', load);
+
+$('clearCreds').addEventListener('click', async () => {
+  if (!confirm('Remove the saved OpenSubtitles and SubDL accounts from this device?')) return;
+  const msg = $('msg');
+  msg.className = '';
+  msg.textContent = 'Removing...';
+  try {
+    const res = await fetch('/api/subtitles', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ clear_credentials: true }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      msg.className = 'err';
+      msg.textContent = data.error || 'Could not remove the saved accounts.';
+      return;
+    }
+    await load();
+    msg.className = 'ok';
+    msg.textContent = 'Saved accounts removed.';
+  } catch (err) {
+    msg.className = 'err';
+    msg.textContent = 'Network error.';
+  }
+});
 
 $('test').addEventListener('click', async () => {
   const msg = $('testMsg');
@@ -1533,6 +1627,7 @@ $('form').addEventListener('submit', async (e) => {
       msg.textContent = data.error || 'Could not save.';
       return;
     }
+    await load();
     msg.className = 'ok';
     msg.textContent = 'Saved. New movies and episodes will use these settings immediately.';
   } catch (err) {

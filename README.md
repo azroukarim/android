@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.136
+# Streamplayer - build 5.3.137
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.136_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.136_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.137_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.137_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.136_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.136_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.137_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.137_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.136_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.136_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.137_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.137_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -135,6 +135,21 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.137
+
+- **Comptes de sous-titres retirés.** Les identifiants OpenSubtitles et SubDL
+  qui étaient intégrés aux versions précédentes ne font plus partie de
+  l'application.
+- **Nettoyage automatique.** À la première ouverture, les identifiants
+  éventuellement enregistrés sur le boîtier sont effacés une fois. Les
+  préférences de langue et de téléchargement automatique sont conservées.
+- **Page `/subtitles` protégée.** Les clés API, le nom d'utilisateur et le mot
+  de passe ne sont plus renvoyés au navigateur. Les champs apparaissent vides
+  avec la mention « Saved - leave blank to keep » ; un bouton permet de
+  supprimer les comptes enregistrés.
+- **Important :** ces identifiants ont été publiés dans les anciennes versions.
+  Changez le mot de passe OpenSubtitles et régénérez la clé SubDL.
 
 ## Nouveautés 5.3.136
 

@@ -8,6 +8,7 @@ Streamplayer_*_universal.apk
 /build/
 /coverage/
 /android/.gradle/
+/android/.kotlin/
 /android/build/
 /android/local.properties
 /android/app/debug/
