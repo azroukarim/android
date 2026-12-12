@@ -463,8 +463,11 @@ class _LiveScreenState extends State<LiveScreen> {
           ? _buildEmptyGroups()
           : LayoutBuilder(
               builder: (context, constraints) {
-                // 12 bouquets visible, with room for a gap between names.
-                final extent = ((constraints.maxHeight - 8) / 12).clamp(
+                // A phone in landscape has much less height than a TV box.
+                // Showing 12 bouquets there made the names overlap, so short
+                // screens use fewer rows while TVs keep the 12-row layout.
+                final rows = constraints.maxHeight < 420 ? 9 : 12;
+                final extent = ((constraints.maxHeight - 8) / rows).clamp(
                   24.0,
                   52.0,
                 );
@@ -478,6 +481,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       category: group,
                       selected: group.id == _groupId,
                       autofocus: i == 0,
+                      compact: extent < 32,
                       onTap: () => _selectGroup(group.id),
                     );
                   },
@@ -584,8 +588,10 @@ class _LiveScreenState extends State<LiveScreen> {
                 ? const Center(child: CircularProgressIndicator(color: kAccent))
                 : LayoutBuilder(
                     builder: (context, constraints) {
-                      // 12 channels visible, with a gap between rows.
-                      final extent = (constraints.maxHeight / 12).clamp(
+                      // Same as the bouquet list: fewer rows on phones so
+                      // names and logos never overlap.
+                      final rows = constraints.maxHeight < 340 ? 9 : 12;
+                      final extent = (constraints.maxHeight / rows).clamp(
                         22.0,
                         52.0,
                       );
@@ -615,6 +621,7 @@ class _LiveScreenState extends State<LiveScreen> {
                             selected: _selected?.id == item.id,
                             focusNode: i == 0 ? _firstChannelFocus : null,
                             logoSize: logoSize,
+                            compact: extent < 30,
                             onFocus: () => _selectItem(item),
                             onTap: () => _onChannelOk(item, i),
                           );
@@ -867,6 +874,7 @@ class _GroupTile extends StatefulWidget {
   final MediaCategory category;
   final bool selected;
   final bool autofocus;
+  final bool compact;
   final VoidCallback onTap;
 
   const _GroupTile({
@@ -874,6 +882,7 @@ class _GroupTile extends StatefulWidget {
     required this.selected,
     required this.onTap,
     this.autofocus = false,
+    this.compact = false,
   });
 
   @override
@@ -896,7 +905,10 @@ class _GroupTileState extends State<_GroupTile> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           // A real gap between bouquet names instead of packed rows.
-          margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+          margin: EdgeInsets.symmetric(
+            horizontal: 5,
+            vertical: widget.compact ? 2 : 4,
+          ),
           decoration: BoxDecoration(
             color: _focused
                 ? Colors.white.withValues(alpha: 0.22)
@@ -917,6 +929,14 @@ class _GroupTileState extends State<_GroupTile> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textScaler: TextScaler.noScaling,
+                  // Emoji glyphs (flags, symbols) can report a much taller
+                  // line box on phones; force a fixed line height so a name
+                  // never paints over the next row.
+                  strutStyle: const StrutStyle(
+                    fontSize: 12.5,
+                    height: 1.15,
+                    forceStrutHeight: true,
+                  ),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 12.5,
@@ -947,6 +967,7 @@ class _ChannelTile extends StatefulWidget {
   final MediaItem item;
   final bool selected;
   final double logoSize;
+  final bool compact;
   final FocusNode? focusNode;
   final VoidCallback onFocus;
   final VoidCallback onTap;
@@ -957,6 +978,7 @@ class _ChannelTile extends StatefulWidget {
     required this.onFocus,
     required this.onTap,
     this.logoSize = 28,
+    this.compact = false,
     this.focusNode,
   });
 
@@ -984,7 +1006,10 @@ class _ChannelTileState extends State<_ChannelTile> {
               ? Colors.white.withValues(alpha: 0.18)
               : Colors.transparent,
           // Vertical gap so channel names never touch each other.
-          margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+          margin: EdgeInsets.symmetric(
+            horizontal: 5,
+            vertical: widget.compact ? 2 : 4,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 9),
           child: Row(
             children: [
@@ -1016,6 +1041,13 @@ class _ChannelTileState extends State<_ChannelTile> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textScaler: TextScaler.noScaling,
+                  // Same guard as the bouquet names: flags and emoji fallback
+                  // fonts can exceed the row height on some Android phones.
+                  strutStyle: const StrutStyle(
+                    fontSize: 12.5,
+                    height: 1.15,
+                    forceStrutHeight: true,
+                  ),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 12.5,
