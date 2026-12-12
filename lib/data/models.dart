@@ -6,15 +6,15 @@ extension MediaKindX on MediaKind {
   String get key => name;
 
   String get label => switch (this) {
-        MediaKind.live => S.current.t('nav.live'),
-        MediaKind.movie => S.current.t('nav.movies'),
-        MediaKind.series => S.current.t('nav.series'),
-      };
+    MediaKind.live => S.current.t('nav.live'),
+    MediaKind.movie => S.current.t('nav.movies'),
+    MediaKind.series => S.current.t('nav.series'),
+  };
 
   static MediaKind fromKey(String key) => MediaKind.values.firstWhere(
-        (e) => e.name == key,
-        orElse: () => MediaKind.live,
-      );
+    (e) => e.name == key,
+    orElse: () => MediaKind.live,
+  );
 }
 
 class MediaCategory {
@@ -43,6 +43,10 @@ class MediaItem {
   final int? imdbId;
   final int? tmdbId;
 
+  /// Provider bouquet id. Used by the on-disk live cache; empty when the
+  /// provider does not expose one.
+  final String categoryId;
+
   const MediaItem({
     required this.id,
     required this.name,
@@ -54,6 +58,7 @@ class MediaItem {
     this.year,
     this.imdbId,
     this.tmdbId,
+    this.categoryId = '',
   });
 }
 
@@ -67,7 +72,10 @@ int? parseImdbId(Object? raw) {
     return value >= 1000 && value <= 99999999 ? value : null;
   }
   final text = raw.toString().trim();
-  final tt = RegExp(r'tt(\d{1,8})(?!\d)', caseSensitive: false).firstMatch(text);
+  final tt = RegExp(
+    r'tt(\d{1,8})(?!\d)',
+    caseSensitive: false,
+  ).firstMatch(text);
   final plain = RegExp(r'^(\d{4,8})$').firstMatch(text);
   final match = tt ?? plain;
   if (match == null) return null;
@@ -94,9 +102,9 @@ int? parseMediaYear(Object? raw) {
     final year = raw.toInt();
     return year >= 1900 && year <= 2100 ? year : null;
   }
-  final matches = RegExp(r'(?<!\d)((?:19|20)\d{2})(?!\d)').allMatches(
-    raw.toString(),
-  );
+  final matches = RegExp(
+    r'(?<!\d)((?:19|20)\d{2})(?!\d)',
+  ).allMatches(raw.toString());
   for (final match in matches) {
     final year = int.tryParse(match.group(1) ?? '');
     if (year != null && year >= 1900 && year <= 2100) return year;
@@ -160,8 +168,9 @@ class EpgEntry {
   }
 
   String get timeRange {
-    String fmt(DateTime? d) =>
-        d == null ? '' : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    String fmt(DateTime? d) => d == null
+        ? ''
+        : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
     if (start == null && end == null) return '';
     return '${fmt(start)} - ${fmt(end)}';
   }

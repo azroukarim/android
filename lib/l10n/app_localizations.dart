@@ -176,7 +176,8 @@ const Map<String, String> _en = {
   'weather.search': 'SEARCH',
   'weather.searching': 'Searching...',
   'weather.notFound': 'No city matches this name',
-  'weather.latinHint': 'Open-Meteo only reads Latin spelling. Try “Alger” instead of Arabic letters.',
+  'weather.latinHint':
+      'Open-Meteo only reads Latin spelling. Try “Alger” instead of Arabic letters.',
   'weather.error': 'Unable to fetch the weather. Check the connection.',
   'weather.refresh': 'REFRESH',
   'weather.remove': 'REMOVE',
@@ -247,6 +248,7 @@ const Map<String, String> _en = {
   'live.watch': 'Watch',
   'live.search': 'Search',
   'live.noProgramme': 'Programme not available',
+  'live.noChannels': 'No channel available',
   'live.now': 'ON NOW',
   'live.next': 'Up next: {title}',
 
@@ -443,11 +445,13 @@ const Map<String, String> _fr = {
   'weather.search': 'RECHERCHER',
   'weather.searching': 'Recherche...',
   'weather.notFound': 'Aucune ville ne correspond à ce nom',
-  'weather.latinHint': 'Open-Meteo ne lit que l’écriture latine. Essayez « Alger » au lieu des lettres arabes.',
+  'weather.latinHint':
+      'Open-Meteo ne lit que l’écriture latine. Essayez « Alger » au lieu des lettres arabes.',
   'weather.error': 'Impossible de récupérer la météo. Vérifiez la connexion.',
   'weather.refresh': 'ACTUALISER',
   'weather.remove': 'RETIRER',
-  'weather.empty': 'Saisissez une ville ci-dessus pour afficher sa météo dans le lecteur.',
+  'weather.empty':
+      'Saisissez une ville ci-dessus pour afficher sa météo dans le lecteur.',
   'weather.humidity': 'Humidité',
   'weather.wind': 'Vent',
   'weather.updated': 'Mise à jour {time}',
@@ -514,6 +518,7 @@ const Map<String, String> _fr = {
   'live.watch': 'Regarder',
   'live.search': 'Recherche',
   'live.noProgramme': 'Programme non disponible',
+  'live.noChannels': 'Aucune chaîne disponible',
   'live.now': 'EN CE MOMENT',
   'live.next': 'À suivre : {title}',
 
@@ -712,11 +717,13 @@ const Map<String, String> _es = {
   'weather.search': 'BUSCAR',
   'weather.searching': 'Buscando...',
   'weather.notFound': 'Ninguna ciudad coincide con ese nombre',
-  'weather.latinHint': 'Open-Meteo solo lee la escritura latina. Pruebe « Alger » en lugar de letras árabes.',
+  'weather.latinHint':
+      'Open-Meteo solo lee la escritura latina. Pruebe « Alger » en lugar de letras árabes.',
   'weather.error': 'No se pudo obtener el tiempo. Comprueba la conexión.',
   'weather.refresh': 'ACTUALIZAR',
   'weather.remove': 'QUITAR',
-  'weather.empty': 'Escribe una ciudad arriba para mostrar su tiempo en el reproductor.',
+  'weather.empty':
+      'Escribe una ciudad arriba para mostrar su tiempo en el reproductor.',
   'weather.humidity': 'Humedad',
   'weather.wind': 'Viento',
   'weather.updated': 'Actualizado {time}',
@@ -783,6 +790,7 @@ const Map<String, String> _es = {
   'live.watch': 'Ver',
   'live.search': 'Buscar',
   'live.noProgramme': 'Programa no disponible',
+  'live.noChannels': 'Ningún canal disponible',
   'live.now': 'EN ESTE MOMENTO',
   'live.next': 'A continuación: {title}',
 

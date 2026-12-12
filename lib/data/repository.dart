@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import '../l10n/app_localizations.dart';
 import 'adult_content_service.dart';
 import 'catalog_service.dart';
 import 'history_service.dart';
+import 'live_cache.dart';
 import 'm3u_parser.dart';
 import 'models.dart';
 import 'stalker_api.dart';
@@ -464,12 +466,23 @@ class Repository {
       cfg = cfg.copyWith(id: match >= 0 ? playlists[match].id : _newId());
     }
     final index = playlists.indexWhere((e) => e.id == cfg.id);
+    final previous = index >= 0 ? playlists[index] : null;
     var urlChanged = false;
+    var connectionChanged = false;
     if (index >= 0) {
-      urlChanged = playlists[index].url.trim() != cfg.url.trim();
+      urlChanged = previous!.url.trim() != cfg.url.trim();
+      connectionChanged =
+          urlChanged ||
+          previous.username != cfg.username ||
+          previous.password != cfg.password ||
+          previous.mac != cfg.mac;
       playlists[index] = cfg;
     } else {
       playlists.add(cfg);
+    }
+    if (connectionChanged) {
+      // Cached channels contain links built from the old address/account.
+      await LiveCache.I.delete(cfg.id);
     }
     if (urlChanged) {
       final prefs = await SharedPreferences.getInstance();
@@ -541,6 +554,7 @@ class Repository {
       await clearPlaylist();
     }
     await _dropCache(id);
+    await LiveCache.I.delete(id);
     await _notifyPlaylistsChanged();
   }
 
@@ -607,7 +621,7 @@ class Repository {
         await Future.wait(
           MediaKind.values.map((kind) async {
             try {
-              await categories(kind);
+              await allCategories(kind, force: true);
             } catch (_) {
               // A missing section must not block the other ones.
             }
@@ -961,9 +975,7 @@ class Repository {
     final selected = c.visibleCategories[kind.key];
     final visible = selected == null
         ? list
-        : list
-            .where((category) => selected.contains(category.id))
-            .toList();
+        : list.where((category) => selected.contains(category.id)).toList();
     final filtered = _filterAdultCategories(visible);
     return [...smart, ...filtered];
   }
@@ -986,13 +998,29 @@ class Repository {
   }
 
   /// Unfiltered bouquets of [kind] for the active playlist.
-  Future<List<MediaCategory>> allCategories(MediaKind kind) async {
+  ///
+  /// Xtream bouquets are read from the on-disk cache first so the Live screen
+  /// opens instantly. Pass [force] to refresh them from the provider (used by
+  /// the background account refresh).
+  Future<List<MediaCategory>> allCategories(
+    MediaKind kind, {
+    bool force = false,
+  }) async {
     final api = _api;
     if (api != null) {
-      final cached = _categoryListCache[kind];
-      if (cached != null) return _filterAdultCategories(cached);
+      final playlistId = config?.id ?? '';
+      if (!force) {
+        final cached = _categoryListCache[kind];
+        if (cached != null) return _filterAdultCategories(cached);
+        final disk = await LiveCache.I.loadCategories(playlistId, kind);
+        if (disk != null && disk.isNotEmpty) {
+          _categoryListCache[kind] = disk;
+          return _filterAdultCategories(disk);
+        }
+      }
       final list = await api.categories(kind);
       _categoryListCache[kind] = list;
+      unawaited(LiveCache.I.saveCategories(playlistId, kind, list));
       return _filterAdultCategories(list);
     }
     final stalker = _stalker;
@@ -1031,6 +1059,14 @@ class Repository {
     Map<String, int> counts;
     final api = _api;
     if (api != null) {
+      final playlistId = config?.id ?? '';
+      if (kind == MediaKind.live) {
+        final disk = await LiveCache.I.counts(playlistId);
+        if (disk != null && disk.isNotEmpty) {
+          _categoryCountCache[kind] = disk;
+          return disk;
+        }
+      }
       counts = await api.categoryCounts(kind);
     } else {
       final stalker = _stalker;
@@ -1071,11 +1107,36 @@ class Repository {
     }
     final api = _api;
     if (api != null) {
+      final playlistId = config?.id ?? '';
       final key = '${kind.key}|$categoryId';
       var list = _categoryCache[key];
       if (list == null) {
+        if (kind == MediaKind.live) {
+          final disk = await LiveCache.I.loadCategoryItems(
+            playlistId,
+            categoryId,
+          );
+          if (disk != null && disk.isNotEmpty) {
+            _categoryCache[key] = disk;
+            return disk.skip(offset).take(limit).toList();
+          }
+        }
         list = await api.items(kind, categoryId);
+        if (kind == MediaKind.live) {
+          // Some panels ignore `category_id` and return the whole live list.
+          // Keep the matching bouquet when the response carries that id;
+          // otherwise fall back to the full response.
+          final scoped = list
+              .where((e) => e.categoryId.isEmpty || e.categoryId == categoryId)
+              .toList();
+          if (scoped.isNotEmpty) list = scoped;
+        }
         _categoryCache[key] = list;
+        if (kind == MediaKind.live) {
+          unawaited(
+            LiveCache.I.saveCategoryItems(playlistId, categoryId, list),
+          );
+        }
       }
       return list.skip(offset).take(limit).toList();
     }
@@ -1099,7 +1160,16 @@ class Repository {
   /// [items], this ignores bouquet visibility and pagination.
   Future<List<MediaItem>> fullCatalog(MediaKind kind) async {
     final api = _api;
-    if (api != null) return api.allItems(kind);
+    if (api != null) {
+      final playlistId = config?.id ?? '';
+      final items = await api.allItems(kind);
+      if (kind == MediaKind.live && playlistId.isNotEmpty) {
+        // Awaited so a completed refresh is guaranteed to survive an app
+        // close. This runs in the background and never blocks the UI.
+        await LiveCache.I.saveAllItems(playlistId, items);
+      }
+      return items;
+    }
     final stalker = _stalker;
     if (stalker != null) return stalker.allItems(kind);
     final db = await _openDb();
@@ -1121,10 +1191,22 @@ class Repository {
     if (q.isEmpty) return [];
     final api = _api;
     if (api != null) {
+      final playlistId = config?.id ?? '';
       var all = _allCache[kind];
       if (all == null) {
+        if (kind == MediaKind.live) {
+          final disk = await LiveCache.I.searchItems(
+            playlistId,
+            q,
+            limit: limit,
+          );
+          if (disk != null) return _filterAdultItems(disk);
+        }
         all = await api.allItems(kind);
         _allCache[kind] = all;
+        if (kind == MediaKind.live) {
+          unawaited(LiveCache.I.saveAllItems(playlistId, all));
+        }
       }
       final lower = q.toLowerCase();
       final matches = all
@@ -1134,9 +1216,7 @@ class Repository {
     }
     final stalker = _stalker;
     if (stalker != null) {
-      return _filterAdultItems(
-        await stalker.search(kind, q, limit: limit),
-      );
+      return _filterAdultItems(await stalker.search(kind, q, limit: limit));
     }
     final db = await _openDb();
     final rows = await db.query(

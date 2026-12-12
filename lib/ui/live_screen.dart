@@ -50,6 +50,7 @@ class _LiveScreenState extends State<LiveScreen> {
   String? _groupId;
   MediaItem? _selected;
   bool _loadingGroups = true;
+  bool _loadingGroupsNow = false;
   bool _loadingItems = false;
   bool _hasMore = true;
   int _offset = 0;
@@ -80,11 +81,13 @@ class _LiveScreenState extends State<LiveScreen> {
       }),
     );
     _scroll.addListener(_maybeLoadMore);
+    Repository.I.refreshing.addListener(_onRefreshState);
     _loadGroups();
   }
 
   @override
   void dispose() {
+    Repository.I.refreshing.removeListener(_onRefreshState);
     _previewDebounce?.cancel();
     for (final sub in _subs) {
       sub.cancel();
@@ -113,8 +116,7 @@ class _LiveScreenState extends State<LiveScreen> {
   void _onChannelOk(MediaItem item, int index) {
     // The channel is already selected AND the mini preview is running
     // (regardless of URL resolution): open full screen immediately.
-    final alreadyPreviewing =
-        _selected?.id == item.id && _miniUrl != null;
+    final alreadyPreviewing = _selected?.id == item.id && _miniUrl != null;
     if (alreadyPreviewing) {
       _play(index);
       return;
@@ -148,6 +150,7 @@ class _LiveScreenState extends State<LiveScreen> {
         }
       }
     }
+
     if (immediate) {
       run();
     } else {
@@ -229,6 +232,8 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _loadGroups() async {
+    if (_loadingGroupsNow) return;
+    _loadingGroupsNow = true;
     try {
       final groups = await Repository.I.categories(MediaKind.live);
       if (!mounted) return;
@@ -237,6 +242,7 @@ class _LiveScreenState extends State<LiveScreen> {
           ..clear()
           ..addAll(groups);
         _loadingGroups = false;
+        _error = null;
       });
       if (groups.isNotEmpty) {
         // Keep the provider's first real bouquet as the default view: the
@@ -254,7 +260,17 @@ class _LiveScreenState extends State<LiveScreen> {
         _error = '$e';
         _loadingGroups = false;
       });
+    } finally {
+      _loadingGroupsNow = false;
     }
+  }
+
+  /// The first M3U import (or a manual refresh) fills the local cache after
+  /// the Live screen is already open: load the bouquets as soon as it ends.
+  void _onRefreshState() {
+    if (!mounted || Repository.I.refreshing.value || _groups.isNotEmpty) return;
+    setState(() => _loadingGroups = true);
+    _loadGroups();
   }
 
   Future<void> _loadItems(String groupId, {bool append = false}) async {
@@ -347,7 +363,8 @@ class _LiveScreenState extends State<LiveScreen> {
     // On tall phone panels, force PLEIN so the channel fills the screen
     // (a legacy AUTO/FIT mode would leave black bands on both sides).
     final views = WidgetsBinding.instance.platformDispatcher.views;
-    final tall = views.isNotEmpty &&
+    final tall =
+        views.isNotEmpty &&
         views.first.physicalSize.shortestSide > 0 &&
         views.first.physicalSize.longestSide /
                 views.first.physicalSize.shortestSide >=
@@ -442,6 +459,8 @@ class _LiveScreenState extends State<LiveScreen> {
       ),
       child: _loadingGroups
           ? const Center(child: CircularProgressIndicator(color: kAccent))
+          : _groups.isEmpty
+          ? _buildEmptyGroups()
           : LayoutBuilder(
               builder: (context, constraints) {
                 // 12 bouquets visible, with room for a gap between names.
@@ -465,6 +484,57 @@ class _LiveScreenState extends State<LiveScreen> {
                 );
               },
             ),
+    );
+  }
+
+  /// No bouquet yet: show the import/refresh progress instead of an empty
+  /// panel, so a first M3U download is visible without blocking navigation.
+  Widget _buildEmptyGroups() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: Repository.I.refreshing,
+      builder: (context, refreshing, _) {
+        if (!refreshing) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                S.of(context).t('live.noChannels'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+            ),
+          );
+        }
+        return ValueListenableBuilder<String>(
+          valueListenable: Repository.I.refreshStatus,
+          builder: (context, status, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: kAccent,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    status.isEmpty
+                        ? S.of(context).t('refresh.channels')
+                        : status,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -949,9 +1019,7 @@ class _ChannelTileState extends State<_ChannelTile> {
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 12.5,
-                    fontWeight: highlighted
-                        ? FontWeight.w700
-                        : FontWeight.w500,
+                    fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ),

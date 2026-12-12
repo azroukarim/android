@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "e3d644eec7c2b8108bacace396c9c53aa31c2a5d399338d49509c78f3b39cea3",
-            "name": "Streamplayer_v5.3.137_x86_64.apk"
+            "sha256": "1942e36645aa3d777c68ef430236fcf1f92f2e2aa6e0abc499ca094b65e2940d",
+            "name": "Streamplayer_v5.3.138_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "69e25d218c44ac4b5b92b40c3790dd8837b1ba177906506a1557d4dfe985ec81",
-            "name": "Streamplayer_v5.3.137_arm64.apk"
+            "sha256": "65aa1af8ff08f08a8ce8597aa53fa3e7d519098c54010ba09eb4e04e7075ba90",
+            "name": "Streamplayer_v5.3.138_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "0942effb7a41ef82f51dd565584713209aeaaeaef2132f19beaac634cc146059",
-            "name": "Streamplayer_v5.3.137_arm32.apk"
+            "sha256": "a2cf97a5528fc5e097f6409d4541d72842af777064462d9f25801ae0af1a74c9",
+            "name": "Streamplayer_v5.3.138_arm32.apk"
         }
     },
-    "version": "5.3.137",
-    "notes": "Version 5.3.137 : comptes OpenSubtitles et SubDL retires de l'application. Les identifiants deja enregistres sur le boitier sont effaces automatiquement, et la page /subtitles ne renvoie plus les cles ni le mot de passe. Changez le mot de passe OpenSubtitles et regenerez la cle SubDL."
+    "version": "5.3.138",
+    "notes": "Version 5.3.138 : changement de serveur instantane, cache local des chaines et actualisation du catalogue en arriere-plan une fois par 24 h. Plus d'ecran d'attente avec logo tournant au demarrage ou avant En direct. Les listes M3U deja importees ne sont plus retelechargees a chaque demarrage. Aucun changement de lecture."
 }

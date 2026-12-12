@@ -76,22 +76,15 @@ Future<void> main() async {
   await AdultContentService.I.load();
   await WebAdmin.I.start();
   runApp(LicenseGate(childBuilder: () => const AppRoot()));
-  // Restore the last active playlist in the background: first frame is shown
-  // immediately, then its account is checked and sections are prefetched.
+  // Restore the last active playlist in the background: the first frame is
+  // shown immediately and the screens read the on-disk channel cache, while
+  // the account check and the daily catalogue refresh run silently behind them.
   unawaited(() async {
-    // From now on, "En direct" shows a waiting screen until the live channels
-    // are refreshed (or until the refresh is skipped/finished).
-    if (Repository.I.config != null) {
-      RefreshService.I.channelsReady.value = false;
-    }
     try {
       await Repository.I.quickRefresh();
-      // "On every app start" also refreshes the catalogue and the Nouveautés
-      // bouquet. The other modes check their own timer inside runIfDue().
       await RefreshService.I.runIfDue();
-    } finally {
-      // Safety net: never leave the channel wait screen up for good.
-      RefreshService.I.channelsReady.value = true;
+    } catch (_) {
+      // A slow or unreachable provider must never block the UI.
     }
   }());
 }

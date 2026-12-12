@@ -45,19 +45,12 @@ class RefreshService {
 
   static const _intervalKey = 'refresh.interval';
   static const _lastKey = 'refresh.last';
+  static const _dailyDefaultKey = 'refresh.default.h24.v138';
 
   final ValueNotifier<RefreshInterval> interval = ValueNotifier(
-    RefreshInterval.startup,
+    RefreshInterval.h24,
   );
   final ValueNotifier<bool> running = ValueNotifier(false);
-
-  /// True once the live channel list of the current refresh has been fetched.
-  final ValueNotifier<bool> channelsReady = ValueNotifier(false);
-
-  /// True while films/series are still downloading after the live channels
-  /// became ready (playlist switch). The home "En direct" wait screen ignores
-  /// [running] in that mode so the user can start watching immediately.
-  final ValueNotifier<bool> backgroundCatalog = ValueNotifier(false);
   final ValueNotifier<String> status = ValueNotifier('');
 
   DateTime? _last;
@@ -69,6 +62,17 @@ class RefreshService {
     _loaded = true;
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!(prefs.getBool(_dailyDefaultKey) ?? false)) {
+        // 5.3.138: earlier builds refreshed the whole catalogue at every app
+        // start and blocked the Live screen while it ran. Existing installs
+        // move to the daily background refresh once; an explicit choice made
+        // later is never overridden.
+        final saved = prefs.getString(_intervalKey);
+        if (saved == null || saved == RefreshInterval.startup.key) {
+          await prefs.setString(_intervalKey, RefreshInterval.h24.key);
+        }
+        await prefs.setBool(_dailyDefaultKey, true);
+      }
       for (final option in RefreshInterval.values) {
         if (option.key == prefs.getString(_intervalKey)) {
           interval.value = option;
@@ -80,7 +84,7 @@ class RefreshService {
         _last = DateTime.fromMillisecondsSinceEpoch(last);
       }
     } catch (_) {
-      // Keep the default: refresh on each app start.
+      // Keep the default: refresh once per day.
     }
   }
 
@@ -121,31 +125,32 @@ class RefreshService {
   Future<void> runIfDue() async {
     await load();
     if (running.value) return;
-    // No refresh will run this time: the "En direct" wait screen must not
-    // stay up waiting for channels that will not be fetched.
-    if (Repository.I.config == null) {
-      channelsReady.value = true;
-      return;
-    }
+    final config = Repository.I.config;
+    if (config == null) return;
     final period = interval.value.period;
-    if (period == null) {
-      channelsReady.value = true;
-      return;
-    }
+    if (period == null) return;
     final last = _last;
     if (last != null &&
         period > Duration.zero &&
         DateTime.now().difference(last) < period) {
-      channelsReady.value = true;
+      return;
+    }
+    // An imported M3U list already lives in its local database, so opening it
+    // is instant. Downloading the whole list again on every start would block
+    // that database for seconds; the manual "Refresh" action still re-imports.
+    if (config.type == 'm3u' && await Repository.I.isM3uImported(config.id)) {
       return;
     }
     await runNow();
   }
 
+  /// Stop a refresh that belongs to a playlist which is no longer active, so
+  /// its catalogue can never be saved under the new playlist.
+  bool _stale(String playlistId) =>
+      _cancelRequested || Repository.I.config?.id != playlistId;
+
   Future<void> runNow({
     void Function(double progress, String status)? onProgress,
-    bool channelsFirst = false,
-    VoidCallback? onChannelsReady,
   }) async {
     if (running.value) return;
     final config = Repository.I.config;
@@ -155,17 +160,9 @@ class RefreshService {
     }
     _cancelRequested = false;
     running.value = true;
-    channelsReady.value = false;
-    backgroundCatalog.value = channelsFirst;
     status.value = S.current.t('refresh.running');
     Repository.I.refreshing.value = true;
     Repository.I.refreshStatus.value = status.value;
-    var channelsNotified = false;
-    void notifyChannels() {
-      if (!channelsFirst || channelsNotified) return;
-      channelsNotified = true;
-      onChannelsReady?.call();
-    }
 
     try {
       if (config.type == 'm3u') {
@@ -179,31 +176,26 @@ class RefreshService {
           },
         );
       }
-      if (_cancelRequested) return;
+      if (_stale(config.id)) return;
       await Repository.I.reload();
+      if (_stale(config.id)) return;
       if (config.type != 'm3u') await Repository.I.quickRefresh();
-      if (_cancelRequested) return;
+      if (_stale(config.id)) return;
       Repository.I.refreshing.value = true;
       status.value = S.current.t('refresh.running');
       Repository.I.refreshStatus.value = status.value;
 
       final current = <MediaKind, List<MediaItem>>{};
       for (final kind in MediaKind.values) {
-        if (_cancelRequested) return;
+        if (_stale(config.id)) return;
         try {
           final items = await Repository.I.fullCatalog(kind);
           if (items.isNotEmpty) current[kind] = items;
-          // Home uses this to release the "En direct" waiting screen as soon
-          // as the channels are refreshed, without waiting for movies/series.
-          if (kind == MediaKind.live) {
-            channelsReady.value = true;
-            notifyChannels();
-          }
         } catch (_) {
           // One missing section must not discard the other two.
         }
       }
-      if (_cancelRequested) return;
+      if (_stale(config.id)) return;
       if (current.isEmpty) {
         throw Exception(S.current.t('refresh.empty'));
       }
@@ -221,13 +213,9 @@ class RefreshService {
     } catch (e) {
       status.value = S.current.t('refresh.failed', {'error': '$e'});
     } finally {
-      // Whatever happened, the "En direct" wait screen must not stay up.
-      channelsReady.value = true;
-      notifyChannels();
       Repository.I.refreshing.value = false;
       Repository.I.refreshStatus.value = status.value;
       running.value = false;
-      backgroundCatalog.value = false;
     }
   }
 }

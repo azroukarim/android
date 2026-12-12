@@ -543,45 +543,18 @@ class _SetupScreenState extends State<SetupScreen> {
       if (checked.expiry != playlist.expiry) {
         await Repository.I.savePlaylist(checked, activate: false);
       }
-      // 2. Stop the refresh still running for the previous playlist.
-      if (RefreshService.I.running.value) {
-        RefreshService.I.cancel();
-        await RefreshService.I.waitStopped();
-      }
-      if (!mounted) return;
-      setState(() {
-        _progress = 0;
-        _status = S.current.t('setup.updatingChannels');
-      });
+      // 2. Switch immediately. The channel list is already cached on disk (or
+      // is loaded by the Live screen on demand); the full catalogue refresh
+      // runs in the background and never blocks navigation.
+      RefreshService.I.cancel();
       await Repository.I.activatePlaylist(playlist.id);
       await Repository.I.reload();
-
-      // 3. Refresh the channels first: the home screen opens as soon as they
-      // are ready while movies and series keep downloading in the background.
-      final channels = Completer<void>();
-      unawaited(
-        RefreshService.I.runNow(
-          channelsFirst: true,
-          onProgress: (progress, message) {
-            if (!mounted) return;
-            setState(() {
-              _progress = progress;
-              _status = message;
-            });
-          },
-          onChannelsReady: () {
-            if (!channels.isCompleted) channels.complete();
-          },
-        ).whenComplete(() {
-          if (!channels.isCompleted) channels.complete();
-        }),
-      );
-      await channels.future;
       if (!mounted) return;
       setState(() {
         _busy = false;
         _activation = false;
       });
+      unawaited(_refreshAfterSwitch(playlist));
       Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
     } catch (e) {
       if (!mounted) return;
@@ -592,6 +565,22 @@ class _SetupScreenState extends State<SetupScreen> {
       });
       await _showActivationError(e);
     }
+  }
+
+  /// Starts the catalogue refresh after a playlist switch without keeping the
+  /// user on the activation screen.
+  Future<void> _refreshAfterSwitch(PlaylistConfig playlist) async {
+    // An imported M3U list already lives in its local database; re-downloading
+    // it on every switch would make switching slow again.
+    if (playlist.type == 'm3u' &&
+        await Repository.I.isM3uImported(playlist.id)) {
+      return;
+    }
+    // Let a refresh started for the previous playlist stop at its next safe
+    // point, then refresh the newly active one.
+    await RefreshService.I.waitStopped();
+    if (Repository.I.config?.id != playlist.id) return;
+    await RefreshService.I.runNow();
   }
 
   /// Verifies the remote account without changing the active playlist.
@@ -696,9 +685,11 @@ class _SetupScreenState extends State<SetupScreen> {
 
   bool _expired(DateTime date) {
     final now = DateTime.now();
-    return DateTime(date.year, date.month, date.day).isBefore(
-      DateTime(now.year, now.month, now.day),
-    );
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).isBefore(DateTime(now.year, now.month, now.day));
   }
 
   String _formatDate(DateTime date) =>
@@ -1152,8 +1143,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   children: [
                     Container(height: 1, color: Colors.white12),
                     const SizedBox(height: 8),
-                    if (mac.isNotEmpty)
-                      _IdentityLine(label: 'MAC', value: mac),
+                    if (mac.isNotEmpty) _IdentityLine(label: 'MAC', value: mac),
                     if (key.isNotEmpty)
                       _IdentityLine(label: 'Device Key', value: key),
                   ],
@@ -2186,57 +2176,57 @@ class _ActivationOverlayState extends State<_ActivationOverlay>
           type: MaterialType.transparency,
           child: Container(
             color: Colors.black.withValues(alpha: 0.86),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RotationTransition(
-                  turns: _spin,
-                  child: Container(
-                    width: 104,
-                    height: 104,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.black.withValues(alpha: 0.35),
-                      border: Border.all(color: kAccent, width: 3),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RotationTransition(
+                    turns: _spin,
+                    child: Container(
+                      width: 104,
+                      height: 104,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black.withValues(alpha: 0.35),
+                        border: Border.all(color: kAccent, width: 3),
+                      ),
+                      child: Image.asset(
+                        'assets/branding/streamplayer_logo.png',
+                        fit: BoxFit.contain,
+                      ),
                     ),
-                    child: Image.asset(
-                      'assets/branding/streamplayer_logo.png',
-                      fit: BoxFit.contain,
+                  ),
+                  const SizedBox(height: 26),
+                  const SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.6,
+                      color: kAccent,
                     ),
                   ),
-                ),
-                const SizedBox(height: 26),
-                const SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.6,
-                    color: kAccent,
+                  const SizedBox(height: 22),
+                  Text(
+                    widget.status,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  widget.status,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
+                  const SizedBox(height: 8),
+                  Text(
+                    S.of(context).t('setup.activationHint'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  S.of(context).t('setup.activationHint'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

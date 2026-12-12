@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.137
+# Streamplayer - build 5.3.138
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.137_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.137_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.138_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.138_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.137_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.137_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.138_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.138_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.137_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.137_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.138_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.138_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -135,6 +135,25 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.138
+
+- **Changement de serveur instantané.** Sélectionner une playlist vérifie
+  seulement le compte et ouvre Home tout de suite. Le catalogue se met à jour
+  en arrière-plan, sans écran d'attente ni logo qui tourne.
+- **Cache local des chaînes.** Chaque playlist garde sa dernière liste de
+  chaînes sur le boîtier : « En direct » s'ouvre immédiatement avec les
+  catégories et les chaînes déjà connues, puis se rafraîchit discrètement.
+- **Plus de blocage au démarrage.** L'ancienne attente avant « En direct » est
+  supprimée ; un petit indicateur en haut à droite montre l'actualisation en
+  cours sans bloquer la navigation.
+- **Actualisation une fois par 24 h.** Les installations existantes passent
+  automatiquement du mode « à chaque démarrage » au mode quotidien. Le réglage
+  reste modifiable et le bouton « Actualiser maintenant » est inchangé.
+- **M3U : réutilisation de la base locale.** Un changement de playlist ou un
+  redémarrage ne retélécharge plus toute la liste M3U ; seul le premier import
+  (ou une actualisation manuelle) télécharge le fichier.
+- Aucun changement de lecture.
 
 ## Nouveautés 5.3.137
 

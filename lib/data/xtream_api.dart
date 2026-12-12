@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:http/http.dart' as http;
@@ -262,8 +262,7 @@ MediaItem _xtreamItem(
     id: id,
     name: e['name']?.toString() ?? '',
     url: url,
-    logo: (e['stream_icon'] ?? e['cover'] ?? e['movie_image'] ?? '')
-        .toString(),
+    logo: (e['stream_icon'] ?? e['cover'] ?? e['movie_image'] ?? '').toString(),
     num: numValue is num
         ? numValue.toInt()
         : int.tryParse(numValue?.toString() ?? '') ?? 0,
@@ -292,6 +291,7 @@ MediaItem _xtreamItem(
     tmdbId: parseTmdbId(
       infoMap['tmdb_id'] ?? infoMap['tmdb'] ?? e['tmdb_id'] ?? e['tmdb'],
     ),
+    categoryId: e['category_id']?.toString() ?? '',
   );
 }
 
