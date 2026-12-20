@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "976213bb79fb060581c9ed691c4b0194933d1fe81bf1d43796b94caec4e6e459",
-            "name": "Streamplayer_v5.3.139_x86_64.apk"
+            "sha256": "d7d70c2f6251136da5070ab9c09ecd57cb9b645462aea2d19595bfe6d3687cf8",
+            "name": "Streamplayer_v5.3.140_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "cd5aa1b14d79e48c5ebaec657be0475c95aac57bc0540692223013dd28d1629d",
-            "name": "Streamplayer_v5.3.139_arm64.apk"
+            "sha256": "9799b7a97d2a898fee428236e6af557a5967ea220c7629f2829d1ff22c8a32b9",
+            "name": "Streamplayer_v5.3.140_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "53f6ceaca10dc62cd2de173c266c3736f40b0e669e68d18baf6cbe6075806a9c",
-            "name": "Streamplayer_v5.3.139_arm32.apk"
+            "sha256": "3a8963e0b0009319cfe043d2aa63a6793cda6dcfd2fca2ef7d66149623d378cb",
+            "name": "Streamplayer_v5.3.140_arm32.apk"
         }
     },
-    "version": "5.3.139",
-    "notes": "Version 5.3.139 : listes En direct plus lisibles sur telephone en paysage (moins de lignes et interligne fixe), les noms, drapeaux et emoji ne se chevauchent plus. Aucun changement de lecture."
+    "version": "5.3.140",
+    "notes": "Version 5.3.140 : bandeau d'informations repensé (nom de la chaîne en haut, logo dessous, météo ville/jour/demain au-dessus de la qualité), touches du bas plus compactes et centrées sans BACK/SORTIR, bouton ÉCRAN qui change de mode directement, bandeau réduit sur téléphone, panneau des chaînes sans CH-/CH+ ni BACK et centré sur la chaîne en cours. Aucun changement de lecture."
 }

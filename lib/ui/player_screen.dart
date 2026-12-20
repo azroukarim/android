@@ -44,7 +44,8 @@ class PlayerScreen extends StatefulWidget {
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
+class _PlayerScreenState extends State<PlayerScreen>
+    with WidgetsBindingObserver {
   static const int _pageSize = 15;
 
   late final AppPlayerEngine _player;
@@ -110,11 +111,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   // Audio / subtitle settings panel.
   bool _settingsOpen = false;
   int _settingsIndex = 0;
-
-  // Aspect-ratio picker opened by the ÉCRAN button.
-  bool _ratioMenuOpen = false;
-  int _ratioIndex = 0;
-  final ScrollController _ratioScroll = ScrollController();
 
   /// Focus target for the movie / episode timeline inside the info bar.
   static const int _timelineFocus = -2;
@@ -185,7 +181,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     // Safety net for phones (18:9..21:9): a legacy AUTO/FIT default leaves wide
     // black bands, so upgrade it to PLEIN on tall panels.
     final views = WidgetsBinding.instance.platformDispatcher.views;
-    final tall = views.isNotEmpty &&
+    final tall =
+        views.isNotEmpty &&
         views.first.physicalSize.shortestSide > 0 &&
         views.first.physicalSize.longestSide /
                 views.first.physicalSize.shortestSide >=
@@ -346,7 +343,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _settingsScroll.dispose();
     _channelScroll.dispose();
     _groupScroll.dispose();
-    _ratioScroll.dispose();
     super.dispose();
   }
 
@@ -495,16 +491,29 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final all = await Repository.I.items(widget.kind, groupId, limit: 100000);
       if (!mounted || all.length <= _items.length) return;
       final currentId = _items.isEmpty ? '' : _items[_index].id;
+      final browsedId =
+          _channelListIndex >= 0 && _channelListIndex < _browseItems.length
+          ? _browseItems[_channelListIndex].id
+          : '';
       setState(() {
         _items = all;
         final newIndex = all.indexWhere((e) => e.id == currentId);
         if (newIndex >= 0) _index = newIndex;
         if (_browseGroupId == _playingGroupId) {
           _browseItems = all;
-          if (_channelListIndex >= all.length) _channelListIndex = _index;
+          final kept = browsedId.isEmpty
+              ? -1
+              : all.indexWhere((e) => e.id == browsedId);
+          if (kept >= 0) {
+            _channelListIndex = kept;
+          } else if (newIndex >= 0) {
+            _channelListIndex = newIndex;
+          } else if (_channelListIndex >= all.length) {
+            _channelListIndex = _index;
+          }
         }
       });
-      _scheduleReveal();
+      _scheduleReveal(center: _channelListOpen && !_listFocusGroups);
     } catch (_) {
       // The list simply keeps the items passed by the Live screen.
     }
@@ -659,63 +668,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _showControls();
   }
 
-  /// Opens the aspect-ratio picker on the mode currently in use.
-  void _openRatioMenu() {
-    _hideTimer?.cancel();
-    setState(() {
-      _channelListOpen = false;
-      _groupsOpen = false;
-      _listFocusGroups = false;
-      _settingsOpen = false;
-      _ratioMenuOpen = true;
-      _ratioIndex = ScreenMode.values.indexOf(_screenMode);
-      if (_ratioIndex < 0) _ratioIndex = 0;
-      _infoFocus = -1;
-      _controlsVisible = true;
-    });
-    _scrollRatioIntoView();
-  }
-
-  void _closeRatioMenu() {
-    if (!_ratioMenuOpen) return;
-    setState(() => _ratioMenuOpen = false);
-    _restartHideTimer();
-  }
-
-  void _moveRatio(int delta) {
-    setState(() {
-      _ratioIndex = (_ratioIndex + delta).clamp(
-        0,
-        ScreenMode.values.length - 1,
-      );
-    });
-    _scrollRatioIntoView();
-  }
-
-  void _applyRatio(int index) {
-    final mode = ScreenMode.values[index];
-    setState(() {
-      _screenMode = mode;
-      _ratioMenuOpen = false;
-    });
+  /// The ÉCRAN button switches straight to the next display mode.
+  void _cycleRatio() {
+    final modes = ScreenMode.values;
+    final current = modes.indexOf(_screenMode);
+    final mode = modes[(current + 1) % modes.length];
+    setState(() => _screenMode = mode);
     PlayerEngineService.I.saveScreenMode(mode);
     unawaited(_player.setScreenMode(mode));
     _restartHideTimer();
-  }
-
-  void _scrollRatioIntoView() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_ratioScroll.hasClients) return;
-      final target = (_ratioIndex * 40.0).clamp(
-        0.0,
-        _ratioScroll.position.maxScrollExtent,
-      );
-      _ratioScroll.animateTo(
-        target,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOut,
-      );
-    });
   }
 
   /// Runs the info-bar button currently highlighted by the D-pad.
@@ -740,7 +701,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         case 5:
           _openSettings();
         case 6:
-          _openRatioMenu();
+          _cycleRatio();
       }
     } else {
       switch (_infoFocus) {
@@ -753,7 +714,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         case 3:
           _openSettings();
         case 4:
-          _openRatioMenu();
+          _cycleRatio();
       }
     }
     _restartHideTimer();
@@ -850,7 +811,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final i = _groups.indexWhere((g) => g.id == _playingGroupId);
       if (i >= 0) _groupIndex = i;
     });
-    _scheduleReveal();
+    _scheduleReveal(center: true);
     if (_groups.isEmpty) _loadGroups();
   }
 
@@ -874,7 +835,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _groupsOpen = true;
       _listFocusGroups = true;
     });
-    _scheduleReveal();
+    _scheduleReveal(center: true);
     _loadGroupCounts();
   }
 
@@ -884,7 +845,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _listFocusGroups = false;
       _armedIndex = -1;
     });
-    _scheduleReveal();
+    _scheduleReveal(center: true);
   }
 
   // ---------------------------------------------------------------------------
@@ -1036,32 +997,47 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
+  /// Actual height of one row in the side list: the ListView uses exactly the
+  /// same formula so scroll positions stay aligned on phones, TV boxes and WSA.
+  double _listRowHeight(ScrollPosition position) =>
+      (position.viewportDimension / _pageSize).clamp(26.0, 72.0);
+
   /// Keeps the remote-selected row visible after a DPAD move or CH+ / CH-.
-  void _revealSelected() {
+  /// When [center] is true (opening the list) the row is placed in the middle
+  /// of the viewport so the playing channel is immediately visible.
+  void _revealSelected({bool center = false}) {
     final controller = _listFocusGroups ? _groupScroll : _channelScroll;
     final index = _listFocusGroups ? _groupIndex : _channelListIndex;
     if (!controller.hasClients) return;
     final position = controller.position;
-    final rowHeight = position.viewportDimension / _pageSize;
+    final rowHeight = _listRowHeight(position);
     final top = index * rowHeight;
     final bottom = top + rowHeight;
     double? target;
-    if (top < position.pixels) {
+    if (center) {
+      target = top - (position.viewportDimension - rowHeight) / 2;
+    } else if (top < position.pixels) {
       target = top;
     } else if (bottom > position.pixels + position.viewportDimension) {
       target = bottom - position.viewportDimension;
     }
     if (target == null) return;
-    controller.animateTo(
-      target.clamp(0.0, position.maxScrollExtent),
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-    );
+    final clamped = target.clamp(0.0, position.maxScrollExtent);
+    if (center) {
+      controller.jumpTo(clamped);
+    } else {
+      controller.animateTo(
+        clamped,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
-  void _scheduleReveal() {
+  void _scheduleReveal({bool center = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _revealSelected();
+      if (!mounted) return;
+      _revealSelected(center: center);
     });
   }
 
@@ -1225,31 +1201,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
     final key = event.logicalKey;
     final wasVisible = _controlsVisible;
-
-    // The aspect-ratio picker owns the D-pad while it is open.
-    if (_ratioMenuOpen) {
-      if (key == LogicalKeyboardKey.arrowUp) {
-        _moveRatio(-1);
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.arrowDown) {
-        _moveRatio(1);
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.select ||
-          key == LogicalKeyboardKey.enter ||
-          key == LogicalKeyboardKey.numpadEnter ||
-          key == LogicalKeyboardKey.gameButtonA) {
-        _applyRatio(_ratioIndex);
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.escape ||
-          key == LogicalKeyboardKey.goBack) {
-        _closeRatioMenu();
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.handled;
-    }
 
     // While the audio / subtitle panel is open, D-pad picks a track.
     if (_settingsOpen) {
@@ -1641,7 +1592,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 if (_controlsVisible && !_channelListOpen) _buildInfoBar(item),
                 if (_channelListOpen && _isLive) _buildChannelList(),
                 if (_settingsOpen) _buildSettingsPanel(),
-                if (_ratioMenuOpen) _buildRatioMenu(),
               ],
             ),
           ),
@@ -1721,156 +1671,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         ),
         child: SafeArea(
           child: _groupsOpen ? _buildGroupPanel() : _buildChannelPanel(),
-        ),
-      ),
-    );
-  }
-
-  /// Centred list of every display mode: D-pad or touch picks one.
-  Widget _buildRatioMenu() {
-    final s = S.of(context);
-    final modes = ScreenMode.values;
-    return Positioned.fill(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _closeRatioMenu,
-        child: ColoredBox(
-          color: Colors.black.withValues(alpha: 0.55),
-          child: Center(
-            child: GestureDetector(
-              onTap: () {},
-              child: Container(
-                width: 380,
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.78,
-                ),
-                decoration: BoxDecoration(
-                  gradient: kTileGradient,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.16),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.5),
-                      blurRadius: 28,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.aspect_ratio_rounded,
-                            color: kAccent,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            s.t('player.ratioTitle'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                          const Spacer(),
-                          GestureDetector(
-                            onTap: _closeRatioMenu,
-                            child: const Padding(
-                              padding: EdgeInsets.all(4),
-                              child: Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Flexible(
-                      child: ListView.builder(
-                        controller: _ratioScroll,
-                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-                        itemExtent: 40,
-                        itemCount: modes.length,
-                        itemBuilder: (ctx, i) {
-                          final mode = modes[i];
-                          final selected = mode == _screenMode;
-                          final focused = i == _ratioIndex;
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() => _ratioIndex = i);
-                              _applyRatio(i);
-                            },
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(
-                                vertical: 2,
-                                horizontal: 4,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: focused
-                                    ? kAccent.withValues(alpha: 0.22)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: focused ? kAccent : Colors.transparent,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    selected
-                                        ? Icons.radio_button_checked_rounded
-                                        : Icons.radio_button_unchecked_rounded,
-                                    size: 18,
-                                    color: selected ? kAccent : Colors.white54,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      mode.label,
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14,
-                                        fontWeight: selected
-                                            ? FontWeight.w900
-                                            : FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
-                      child: Text(
-                        s.t('player.ratioAll'),
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 10.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -2165,11 +1965,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           Container(
             padding: const EdgeInsets.fromLTRB(12, 6, 8, 12),
             child: Row(
-              children: [
-                _hint('OK', S.of(context).t('player.choose')),
-                const Spacer(),
-                _hint('BACK', S.of(context).t('player.return')),
-              ],
+              children: [_hint('OK', S.of(context).t('player.choose'))],
             ),
           ),
         ],
@@ -2201,10 +1997,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ),
               const Spacer(),
               _rangeLabel(_channelScroll, _browseItems.length),
-              const SizedBox(width: 8),
-              _PageButton(label: 'CH−', onTap: () => _jumpPage(-1)),
-              const SizedBox(width: 4),
-              _PageButton(label: 'CH+', onTap: () => _jumpPage(1)),
             ],
           ),
         ),
@@ -2266,8 +2058,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 const SizedBox(width: 12),
               ],
               _hint('CH±', 'PAGE'),
-              const Spacer(),
-              _hint('BACK', ''),
             ],
           ),
         ),
@@ -2414,217 +2204,179 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Widget _buildInfoBar(MediaItem item) {
     final program = _currentProgram;
     final next = _nextProgram;
+    // Phones in landscape are short: keep the bar compact there so it does
+    // not cover half of the picture. TV boxes and WSA (tall/wide) keep the
+    // full-size layout.
+    final compact = MediaQuery.sizeOf(context).shortestSide < 500;
     return Positioned(
       left: 0,
       right: 0,
       bottom: 0,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _hideControls,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(44, 52, 44, 20),
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.transparent, Color(0xF2070713), Colors.black],
-              stops: [0.0, 0.55, 1.0],
-            ),
+      child: Container(
+        padding: compact
+            ? const EdgeInsets.fromLTRB(20, 12, 20, 8)
+            : const EdgeInsets.fromLTRB(44, 52, 44, 20),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Color(0xF2070713), Colors.black],
+            stops: [0.0, 0.55, 1.0],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _buildLogo(item),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_playingGroupName.isNotEmpty || !_isLive)
                         Row(
                           children: [
-                            Text(
-                              '${_index + 1}',
-                              style: const TextStyle(
-                                color: kAccent,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                height: 1,
-                              ),
-                            ),
-                            Text(
-                              ' / ${_items.length}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                height: 1,
-                              ),
-                            ),
-                            if (_playingGroupName.isNotEmpty || !_isLive) ...[
-                              const SizedBox(width: 12),
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
-                                  child: Text(
-                                    _playingGroupName.isNotEmpty
-                                        ? _playingGroupName.toUpperCase()
-                                        : _kindLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white60,
-                                      fontSize: 10,
-                                      letterSpacing: 1.1,
-                                    ),
+                            Flexible(
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: compact ? 6 : 8,
+                                  vertical: compact ? 1 : 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                                child: Text(
+                                  _playingGroupName.isNotEmpty
+                                      ? _playingGroupName.toUpperCase()
+                                      : _kindLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white60,
+                                    fontSize: compact ? 8.5 : 10,
+                                    letterSpacing: compact ? 0.8 : 1.1,
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                           ],
                         ),
-                        const SizedBox(height: 5),
+                      SizedBox(height: compact ? 2 : 5),
+                      Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: compact ? 18 : 27,
+                          fontWeight: FontWeight.w900,
+                          height: 1.1,
+                        ),
+                      ),
+                      SizedBox(height: compact ? 4 : 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _buildLogo(item, compact: compact),
+                          SizedBox(width: compact ? 8 : 16),
+                          Expanded(
+                            child: _isLive
+                                ? _buildLiveProgram(
+                                    program,
+                                    next,
+                                    compact: compact,
+                                  )
+                                : _buildVodProgress(compact: compact),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(width: compact ? 12 : 24),
+                SizedBox(
+                  width: compact ? 128 : 196,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ValueListenableBuilder<WeatherInfo?>(
+                        valueListenable: WeatherService.I.current,
+                        builder: (context, weather, _) {
+                          if (weather == null) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: _streamInfo.isNotEmpty
+                                  ? (compact ? 3 : 6)
+                                  : 0,
+                            ),
+                            child: _buildInfobarWeather(
+                              weather,
+                              compact: compact,
+                            ),
+                          );
+                        },
+                      ),
+                      if (_streamInfo.isNotEmpty)
                         Text(
-                          item.name,
+                          _streamInfo,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
                             color: Colors.white,
-                            fontSize: 27,
-                            fontWeight: FontWeight.w900,
-                            height: 1.1,
+                            fontSize: compact ? 9.5 : 12,
+                            letterSpacing: 0.2,
                           ),
                         ),
-                        const SizedBox(height: 9),
-                        if (_isLive)
-                          _buildLiveProgram(program, next)
-                        else
-                          _buildVodProgress(),
-                      ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 24),
-                  SizedBox(
-                    width: 196,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_streamInfo.isNotEmpty) ...[
-                          Text(
-                            _streamInfo,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                        ],
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Icon(
-                              _waitingForPicture
-                                  ? Icons.hourglass_top_rounded
-                                  : (_playing
-                                        ? Icons.play_arrow_rounded
-                                        : Icons.pause_rounded),
-                              color:
-                                  _waitingForPicture ? kAccent : Colors.white,
-                              size: 15,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              _waitingForPicture
-                                  ? S.of(context).t('player.loading')
-                                  : S
-                                        .of(context)
-                                        .t(
-                                          _playing
-                                              ? 'player.playing'
-                                              : 'player.paused',
-                                        ),
-                              style: TextStyle(
-                                color:
-                                    _waitingForPicture ? kAccent : Colors.white,
-                                fontSize: 10,
-                                letterSpacing: 1,
-                              ),
-                            ),
-                          ],
-                        ),
-                        ValueListenableBuilder<WeatherInfo?>(
-                          valueListenable: WeatherService.I.current,
-                          builder: (context, weather, _) {
-                            if (weather == null) {
-                              return const SizedBox.shrink();
-                            }
-                            return _buildInfobarWeather(weather);
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
+                ),
+              ],
+            ),
+            SizedBox(height: compact ? 6 : 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Center(
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          _hint(
-                            'OK',
-                            _isLive
-                                ? S.of(context).t('player.info')
-                                : 'PLAY / PAUSE',
-                          ),
-                          const SizedBox(width: 18),
+                          _hint('OK', _isLive ? '' : 'PLAY / PAUSE'),
+                          const SizedBox(width: 14),
                           _hint(
                             '←  →',
-                            _isLive
-                                ? S.of(context).t('player.channel')
-                                : S.of(context).t('player.forward'),
+                            _isLive ? '' : S.of(context).t('player.forward'),
                           ),
-                          const SizedBox(width: 18),
+                          const SizedBox(width: 14),
                           if (_isLive) ...[
-                            _hint('↑', S.of(context).t('player.channelList')),
-                            const SizedBox(width: 18),
-                            _hint('CH ±', 'PAGE'),
-                            const SizedBox(width: 18),
+                            _hint('↑', ''),
+                            const SizedBox(width: 14),
+                            _hint('CH ±', ''),
+                            const SizedBox(width: 14),
                           ],
                           if (_showEpisodeNav) ...[
                             _buildItemNav(),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 8),
                           ],
                           _buildSettingsButton(),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           _buildScreenModeButton(),
-                          const SizedBox(width: 18),
-                          _hint('BACK', S.of(context).t('player.exit')),
                         ],
                       ),
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -2636,17 +2388,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     MediaKind.series => S.of(context).t('player.series'),
   };
 
-  /// Weather under the LECTURE status: today and tomorrow at a glance.
-  Widget _buildInfobarWeather(WeatherInfo weather) {
-    TextStyle textStyle() => const TextStyle(
+  /// Weather block of the info bar: city, today, then tomorrow.
+  Widget _buildInfobarWeather(WeatherInfo weather, {bool compact = false}) {
+    final textStyle = TextStyle(
       color: Colors.white70,
-      fontSize: 10,
-      height: 1.35,
+      fontSize: compact ? 8.5 : 10,
+      height: 1.3,
     );
     Widget line(IconData icon, String label) => Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Icon(icon, color: Colors.white70, size: 13),
+        Icon(icon, color: Colors.white70, size: compact ? 10 : 13),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
@@ -2654,33 +2406,54 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.right,
-            style: textStyle(),
+            style: textStyle,
           ),
         ),
       ],
     );
 
+    final cityStyle = TextStyle(
+      color: Colors.white,
+      fontSize: compact ? 9.5 : 11,
+      fontWeight: FontWeight.w700,
+    );
     final days = weather.days;
     if (days.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: line(
-          weather.icon,
-          '${weather.temperature.round()}°C · ${weather.city}',
+        padding: EdgeInsets.only(top: compact ? 2 : 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              weather.city,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: cityStyle,
+            ),
+            line(weather.icon, '${weather.temperature.round()}°C'),
+          ],
         ),
       );
     }
     final today = days.first;
     final tomorrow = days.length > 1 ? days[1] : null;
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: EdgeInsets.only(top: compact ? 2 : 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          Text(
+            weather.city,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: cityStyle,
+          ),
           line(
             today.icon,
             '${S.of(context).t('weather.today')} '
-            '${today.max.round()}°/${today.min.round()}° · ${weather.city}',
+            '${today.max.round()}°/${today.min.round()}°',
           ),
           if (tomorrow != null)
             line(
@@ -2693,31 +2466,39 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _buildLogo(MediaItem item) {
+  Widget _buildLogo(MediaItem item, {bool compact = false}) {
     // Movies and series use a real poster (portrait): give it a taller frame
     // than the square channel logo so it stays readable in the info bar.
     final vod = widget.kind != MediaKind.live;
+    final width = vod ? (compact ? 34.0 : 108.0) : (compact ? 44.0 : 96.0);
+    final height = vod ? (compact ? 48.0 : 150.0) : (compact ? 44.0 : 96.0);
     return Container(
-      width: vod ? 108.0 : 96.0,
-      height: vod ? 150.0 : 96.0,
-      padding: EdgeInsets.all(vod ? 5 : 10),
+      width: width,
+      height: height,
+      padding: EdgeInsets.all(vod ? (compact ? 2 : 5) : (compact ? 4 : 10)),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(vod ? 9 : 7),
+        borderRadius: BorderRadius.circular(
+          vod ? (compact ? 5 : 9) : (compact ? 5 : 7),
+        ),
         border: Border.all(color: Colors.white12),
       ),
       child: item.logo.isNotEmpty
           ? Image.network(
               item.logo,
               fit: BoxFit.contain,
-              cacheWidth: vod ? 320 : 240,
-              errorBuilder: (_, _, _) => _logoFallback(item, vod),
+              cacheWidth: vod ? (compact ? 120 : 320) : (compact ? 120 : 240),
+              errorBuilder: (_, _, _) => _logoFallback(item, vod, compact),
             )
-          : _logoFallback(item, vod),
+          : _logoFallback(item, vod, compact),
     );
   }
 
-  Widget _logoFallback(MediaItem item, [bool large = false]) {
+  Widget _logoFallback(
+    MediaItem item, [
+    bool large = false,
+    bool compact = false,
+  ]) {
     final letter = item.name.isEmpty
         ? 'TV'
         : item.name.substring(0, 1).toUpperCase();
@@ -2726,14 +2507,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         letter,
         style: TextStyle(
           color: Colors.white,
-          fontSize: large ? 44 : 36,
+          fontSize: compact ? 18 : (large ? 44 : 36),
           fontWeight: FontWeight.w900,
         ),
       ),
     );
   }
 
-  Widget _buildLiveProgram(EpgEntry? program, EpgEntry? next) {
+  Widget _buildLiveProgram(
+    EpgEntry? program,
+    EpgEntry? next, {
+    bool compact = false,
+  }) {
     final progress = program?.progress;
     final title = program?.title.isNotEmpty == true
         ? program!.title
@@ -2746,14 +2531,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           children: [
             Text(
               S.of(context).t('player.now'),
-              style: const TextStyle(
+              style: TextStyle(
                 color: kRed,
-                fontSize: 10,
+                fontSize: compact ? 8.5 : 10,
                 fontWeight: FontWeight.w900,
-                letterSpacing: 1.4,
+                letterSpacing: compact ? 1 : 1.4,
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: compact ? 5 : 8),
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -2764,9 +2549,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     gap: 56,
                     speed: 40,
                     startDelay: const Duration(milliseconds: 700),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
-                      fontSize: 15,
+                      fontSize: compact ? 12 : 15,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -2775,32 +2560,38 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: compact ? 3 : 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(2),
           child: LinearProgressIndicator(
             value: progress ?? 0,
-            minHeight: 3,
+            minHeight: compact ? 2 : 3,
             backgroundColor: Colors.white.withValues(alpha: 0.16),
             valueColor: const AlwaysStoppedAnimation(kRed),
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: compact ? 2 : 4),
         Row(
           children: [
             Text(
               program?.timeRange.isNotEmpty == true ? program!.timeRange : '',
-              style: const TextStyle(color: Colors.white, fontSize: 10),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: compact ? 8.5 : 10,
+              ),
             ),
             if (next != null && next.title.isNotEmpty) ...[
-              const SizedBox(width: 12),
+              SizedBox(width: compact ? 8 : 12),
               Expanded(
                 child: Text(
                   S.of(context).t('player.next', {'title': next.title}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.right,
-                  style: const TextStyle(color: Colors.white, fontSize: 10),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: compact ? 8.5 : 10,
+                  ),
                 ),
               ),
             ],
@@ -2824,7 +2615,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _buildVodProgress() {
+  Widget _buildVodProgress({bool compact = false}) {
     final total = _duration.inMilliseconds;
     final played = total <= 0
         ? 0.0
@@ -2848,9 +2639,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               width: 1.4,
             ),
           ),
-          child: _buildVodSeekBar(value, focused: timelineFocused),
+          child: _buildVodSeekBar(
+            value,
+            focused: timelineFocused,
+            compact: compact,
+          ),
         ),
-        const SizedBox(height: 2),
+        SizedBox(height: compact ? 1 : 2),
         Row(
           children: [
             _RoundControl(
@@ -2858,8 +2653,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               tooltip: S.of(context).t('player.rewind10'),
               focused: _infoFocus == 0,
               onTap: () => _seek(-_seekStep),
+              size: compact ? 30 : 42,
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: compact ? 6 : 8),
             _RoundControl(
               icon: _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
               tooltip: S
@@ -2867,15 +2663,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   .t(_playing ? 'player.pause' : 'player.play'),
               focused: _infoFocus == 1,
               onTap: _toggle,
+              size: compact ? 30 : 42,
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: compact ? 6 : 8),
             _RoundControl(
               icon: Icons.forward_10_rounded,
               tooltip: S.of(context).t('player.forward10'),
               focused: _infoFocus == 2,
               onTap: () => _seek(_seekStep),
+              size: compact ? 30 : 42,
             ),
-            const SizedBox(width: 14),
+            SizedBox(width: compact ? 8 : 14),
             Text(
               _format(
                 _scrubbing
@@ -2885,11 +2683,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       )
                     : _position,
               ),
-              style: const TextStyle(color: Colors.white, fontSize: 11),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: compact ? 9.5 : 11,
+              ),
             ),
             Text(
               ' / ${_duration > Duration.zero ? _format(_duration) : '--:--'}',
-              style: const TextStyle(color: Colors.white, fontSize: 11),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: compact ? 9.5 : 11,
+              ),
             ),
           ],
         ),
@@ -2897,7 +2701,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _buildVodSeekBar(double value, {required bool focused}) {
+  Widget _buildVodSeekBar(
+    double value, {
+    required bool focused,
+    bool compact = false,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -2942,7 +2750,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             _seekToFraction(fraction);
           },
           child: SizedBox(
-            height: 26,
+            height: compact ? 20 : 26,
             child: Stack(
               alignment: Alignment.centerLeft,
               children: [
@@ -3001,7 +2809,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       onTap: _openSettings,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: active
               ? kAccent.withValues(alpha: 0.18)
@@ -3012,18 +2820,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.settings_rounded, size: 13, color: Colors.white),
-            const SizedBox(width: 6),
+            Icon(Icons.settings_rounded, size: 12, color: Colors.white),
+            const SizedBox(width: 5),
             Text(
               S.of(context).t('player.audioSubs'),
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 10,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1,
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Text(
               _infoFocus == _settingsFocus ? 'OK' : '→',
               style: TextStyle(
@@ -3041,10 +2849,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Widget _buildScreenModeButton() {
     final active = _infoFocus == _modeFocus;
     return GestureDetector(
-      onTap: _openRatioMenu,
+      onTap: _cycleRatio,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: active
               ? kAccent.withValues(alpha: 0.18)
@@ -3055,20 +2863,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.aspect_ratio_rounded, size: 13, color: Colors.white),
-            const SizedBox(width: 6),
+            Icon(Icons.aspect_ratio_rounded, size: 12, color: Colors.white),
+            const SizedBox(width: 5),
             Text(
               S.of(context).t('player.screen'),
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 10,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1,
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
               decoration: BoxDecoration(
                 color: kRed,
                 borderRadius: BorderRadius.circular(2),
@@ -3077,13 +2885,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 _screenMode.label,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 9,
+                  fontSize: 8.5,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.4,
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Text(
               _infoFocus == _modeFocus ? 'OK' : '→',
               style: TextStyle(
@@ -3114,9 +2922,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           enabled: !atStart,
           onTap: _prev,
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
             color: kRed,
             borderRadius: BorderRadius.circular(4),
@@ -3125,13 +2933,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             '${_index + 1}/${_items.length}',
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 9,
+              fontSize: 8.5,
               fontWeight: FontWeight.w900,
               letterSpacing: 0.4,
             ),
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
         _itemButton(
           icon: Icons.skip_next_rounded,
           label: S.of(context).t('player.nextEpisode'),
@@ -3155,7 +2963,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       onTap: enabled ? onTap : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: focused
               ? kAccent.withValues(alpha: 0.18)
@@ -3170,18 +2978,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: foreground),
-            const SizedBox(width: 6),
+            Icon(icon, size: 12, color: foreground),
+            const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
                 color: foreground,
-                fontSize: 10,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1,
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Text(
               focused ? 'OK' : '→',
               style: TextStyle(
@@ -3200,7 +3008,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(4),
@@ -3210,7 +3018,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             key,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 10,
+              fontSize: 9.5,
               fontWeight: FontWeight.w900,
               letterSpacing: 0.5,
             ),
@@ -3425,50 +3233,20 @@ class _BouquetButton extends StatelessWidget {
   }
 }
 
-/// Compact CH- / CH+ button that pages the channel list by 15 entries.
-class _PageButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _PageButton({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-          color: kAccent.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: kAccent.withValues(alpha: 0.45)),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: kAccent,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 0.4,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Circular touch control (seek / play-pause) used by the VOD progress bar.
 class _RoundControl extends StatefulWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
   final bool focused;
+  final double size;
 
   const _RoundControl({
     required this.icon,
     required this.tooltip,
     required this.onTap,
     this.focused = false,
+    this.size = 42,
   });
 
   @override
@@ -3491,8 +3269,8 @@ class _RoundControlState extends State<_RoundControl> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 90),
-          width: 42,
-          height: 42,
+          width: widget.size,
+          height: widget.size,
           decoration: BoxDecoration(
             color: highlighted
                 ? kAccent.withValues(alpha: 0.24)
@@ -3503,7 +3281,11 @@ class _RoundControlState extends State<_RoundControl> {
               width: highlighted ? 2 : 1,
             ),
           ),
-          child: Icon(widget.icon, size: 22, color: Colors.white),
+          child: Icon(
+            widget.icon,
+            size: widget.size * 0.52,
+            color: Colors.white,
+          ),
         ),
       ),
     );

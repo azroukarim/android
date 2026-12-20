@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.139
+# Streamplayer - build 5.3.140
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.139_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.139_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.140_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.140_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.139_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.139_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.140_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.140_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.139_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.139_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.140_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.140_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -135,6 +135,24 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.140
+
+- **Bandeau d'informations repensé (Live).** Le nom de la chaîne est en haut à
+  gauche et le logo juste en dessous. À droite : la ville, la météo
+  d'aujourd'hui puis de demain, et la qualité d'image en dessous. Le compteur
+  « 1 / 71 » reste uniquement en haut à droite de l'écran, l'état « LECTURE »
+  est retiré.
+- **Touches plus compactes et centrées.** La rangée du bas n'affiche plus que
+  les symboles et les deux boutons AUDIO/SUBS et ÉCRAN, sans BACK/SORTIR.
+  Sur téléphone, tout le bandeau est réduit pour ne plus couvrir la moitié de
+  l'image ; WSA et les boîtiers TV gardent le grand format.
+- **Bouton ÉCRAN direct.** Chaque appui passe au mode d'affichage suivant, sans
+  menu déroulant.
+- **Panneau des chaînes.** Les boutons CH−/CH+ et BACK sont retirés. En
+  rouvrant la liste, elle se place directement sur la chaîne en cours, au
+  centre, sur tous les appareils.
+- Aucun changement de lecture.
 
 ## Nouveautés 5.3.139
 
