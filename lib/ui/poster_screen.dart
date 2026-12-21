@@ -6,6 +6,7 @@ import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'app_backdrop.dart';
+import 'app_motion.dart';
 import 'back_guard.dart';
 import 'marquee_text.dart';
 import 'player_screen.dart';
@@ -271,32 +272,36 @@ class _PosterScreenState extends State<PosterScreen> {
       ),
       child: _loadingCategories
           ? const Center(child: CircularProgressIndicator(color: kAccent))
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                // 16 categories visible per page.
-                final extent = ((constraints.maxHeight - 16) / 16).clamp(
-                  22.0,
-                  48.0,
-                );
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemExtent: extent,
-                  itemCount: _categories.length,
-                  itemBuilder: (ctx, i) {
-                    final category = _categories[i];
-                    return _CategoryTile(
-                      category: category,
-                      selected: category.id == _categoryId,
-                      autofocus: i == 0,
-                      // Moving focus must not load a new category; only OK
-                      // selects it and brings the first poster into focus.
-                      onFocus: () {},
-                      onTap: () =>
-                          _selectCategory(category.id, focusGrid: true),
-                    );
-                  },
-                );
-              },
+          : FadeSlideIn(
+              key: ValueKey('poster-categories-${_categories.length}'),
+              begin: const Offset(0, 12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // 16 categories visible per page.
+                  final extent = ((constraints.maxHeight - 16) / 16).clamp(
+                    22.0,
+                    48.0,
+                  );
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemExtent: extent,
+                    itemCount: _categories.length,
+                    itemBuilder: (ctx, i) {
+                      final category = _categories[i];
+                      return _CategoryTile(
+                        category: category,
+                        selected: category.id == _categoryId,
+                        autofocus: i == 0,
+                        // Moving focus must not load a new category; only OK
+                        // selects it and brings the first poster into focus.
+                        onFocus: () {},
+                        onTap: () =>
+                            _selectCategory(category.id, focusGrid: true),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
     );
   }
@@ -314,12 +319,19 @@ class _PosterScreenState extends State<PosterScreen> {
           child: Row(
             children: [
               Expanded(
-                child: MarqueeText(
-                  text: _selectedItem?.name ?? category?.name ?? '',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
+                child: FadeSlideIn(
+                  key: ValueKey(
+                    'poster-title-${_selectedItem?.id ?? _categoryId ?? ''}',
+                  ),
+                  begin: const Offset(0, 6),
+                  duration: const Duration(milliseconds: 180),
+                  child: MarqueeText(
+                    text: _selectedItem?.name ?? category?.name ?? '',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
               ),
@@ -331,55 +343,65 @@ class _PosterScreenState extends State<PosterScreen> {
           ),
         ),
         Expanded(
-          child: _loadingItems && _items.isEmpty
-              ? const Center(child: CircularProgressIndicator(color: kAccent))
-              : _items.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _emptyMessage,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: kDim,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
+          child: FadeSlideIn(
+            key: ValueKey(
+              'poster-body-${_categoryId ?? ''}-${_loadingItems && _items.isEmpty
+                  ? 'loading'
+                  : _items.isEmpty
+                  ? 'empty'
+                  : 'ready'}',
+            ),
+            child: _loadingItems && _items.isEmpty
+                ? const Center(child: CircularProgressIndicator(color: kAccent))
+                : _items.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _emptyMessage,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: kDim,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                  ),
-                )
-              : GridView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(16, 2, 18, 16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 5,
-                    childAspectRatio: 0.66,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                  ),
-                  itemCount: _items.length + (_hasMore ? 1 : 0),
-                  itemBuilder: (ctx, i) {
-                    if (i >= _items.length) {
-                      return const Center(
-                        child: SizedBox(
-                          width: 30,
-                          height: 30,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: kAccent,
-                          ),
+                  )
+                : GridView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.fromLTRB(16, 2, 18, 16),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 5,
+                          childAspectRatio: 0.66,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
                         ),
+                    itemCount: _items.length + (_hasMore ? 1 : 0),
+                    itemBuilder: (ctx, i) {
+                      if (i >= _items.length) {
+                        return const Center(
+                          child: SizedBox(
+                            width: 30,
+                            height: 30,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: kAccent,
+                            ),
+                          ),
+                        );
+                      }
+                      return _PosterCard(
+                        item: _items[i],
+                        focusNode: i == 0 ? _firstPosterFocus : null,
+                        onFocus: () =>
+                            setState(() => _selectedItem = _items[i]),
+                        onTap: () => _open(i),
                       );
-                    }
-                    return _PosterCard(
-                      item: _items[i],
-                      focusNode: i == 0 ? _firstPosterFocus : null,
-                      onFocus: () =>
-                          setState(() => _selectedItem = _items[i]),
-                      onTap: () => _open(i),
-                    );
-                  },
-                ),
+                    },
+                  ),
+          ),
         ),
       ],
     );
@@ -419,7 +441,9 @@ class _CategoryTileState extends State<_CategoryTile> {
       },
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
           margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(

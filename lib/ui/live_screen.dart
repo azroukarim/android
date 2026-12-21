@@ -13,6 +13,7 @@ import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'app_backdrop.dart';
+import 'app_motion.dart';
 import 'back_guard.dart';
 import 'marquee_text.dart';
 import 'player_screen.dart';
@@ -461,32 +462,36 @@ class _LiveScreenState extends State<LiveScreen> {
           ? const Center(child: CircularProgressIndicator(color: kAccent))
           : _groups.isEmpty
           ? _buildEmptyGroups()
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                // A phone in landscape has much less height than a TV box.
-                // Showing 12 bouquets there made the names overlap, so short
-                // screens use fewer rows while TVs keep the 12-row layout.
-                final rows = constraints.maxHeight < 420 ? 9 : 12;
-                final extent = ((constraints.maxHeight - 8) / rows).clamp(
-                  24.0,
-                  52.0,
-                );
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  itemExtent: extent,
-                  itemCount: _groups.length,
-                  itemBuilder: (ctx, i) {
-                    final group = _groups[i];
-                    return _GroupTile(
-                      category: group,
-                      selected: group.id == _groupId,
-                      autofocus: i == 0,
-                      compact: extent < 32,
-                      onTap: () => _selectGroup(group.id),
-                    );
-                  },
-                );
-              },
+          : FadeSlideIn(
+              key: ValueKey('live-groups-${_groups.length}'),
+              begin: const Offset(0, 12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // A phone in landscape has much less height than a TV box.
+                  // Showing 12 bouquets there made the names overlap, so short
+                  // screens use fewer rows while TVs keep the 12-row layout.
+                  final rows = constraints.maxHeight < 420 ? 9 : 12;
+                  final extent = ((constraints.maxHeight - 8) / rows).clamp(
+                    24.0,
+                    52.0,
+                  );
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    itemExtent: extent,
+                    itemCount: _groups.length,
+                    itemBuilder: (ctx, i) {
+                      final group = _groups[i];
+                      return _GroupTile(
+                        category: group,
+                        selected: group.id == _groupId,
+                        autofocus: i == 0,
+                        compact: extent < 32,
+                        onTap: () => _selectGroup(group.id),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
     );
   }
@@ -584,51 +589,63 @@ class _LiveScreenState extends State<LiveScreen> {
             ),
           ),
           Expanded(
-            child: _loadingItems && _items.isEmpty
-                ? const Center(child: CircularProgressIndicator(color: kAccent))
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      // Same as the bouquet list: fewer rows on phones so
-                      // names and logos never overlap.
-                      final rows = constraints.maxHeight < 340 ? 9 : 12;
-                      final extent = (constraints.maxHeight / rows).clamp(
-                        22.0,
-                        52.0,
-                      );
-                      final logoSize = extent >= 38
-                          ? 28.0
-                          : (extent - 10).clamp(14.0, 28.0);
-                      return ListView.builder(
-                        controller: _scroll,
-                        itemExtent: extent,
-                        itemCount: _items.length + (_hasMore ? 1 : 0),
-                        itemBuilder: (ctx, i) {
-                          if (i >= _items.length) {
-                            return const Center(
-                              child: SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: kAccent,
+            child: FadeSlideIn(
+              key: ValueKey(
+                'live-channels-${_groupId ?? ''}-${_loadingItems && _items.isEmpty
+                    ? 'loading'
+                    : _items.isEmpty
+                    ? 'empty'
+                    : 'ready'}',
+              ),
+              begin: const Offset(0, 12),
+              child: _loadingItems && _items.isEmpty
+                  ? const Center(
+                      child: CircularProgressIndicator(color: kAccent),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        // Same as the bouquet list: fewer rows on phones so
+                        // names and logos never overlap.
+                        final rows = constraints.maxHeight < 340 ? 9 : 12;
+                        final extent = (constraints.maxHeight / rows).clamp(
+                          22.0,
+                          52.0,
+                        );
+                        final logoSize = extent >= 38
+                            ? 28.0
+                            : (extent - 10).clamp(14.0, 28.0);
+                        return ListView.builder(
+                          controller: _scroll,
+                          itemExtent: extent,
+                          itemCount: _items.length + (_hasMore ? 1 : 0),
+                          itemBuilder: (ctx, i) {
+                            if (i >= _items.length) {
+                              return const Center(
+                                child: SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: kAccent,
+                                  ),
                                 ),
-                              ),
+                              );
+                            }
+                            final item = _items[i];
+                            return _ChannelTile(
+                              item: item,
+                              selected: _selected?.id == item.id,
+                              focusNode: i == 0 ? _firstChannelFocus : null,
+                              logoSize: logoSize,
+                              compact: extent < 30,
+                              onFocus: () => _selectItem(item),
+                              onTap: () => _onChannelOk(item, i),
                             );
-                          }
-                          final item = _items[i];
-                          return _ChannelTile(
-                            item: item,
-                            selected: _selected?.id == item.id,
-                            focusNode: i == 0 ? _firstChannelFocus : null,
-                            logoSize: logoSize,
-                            compact: extent < 30,
-                            onFocus: () => _selectItem(item),
-                            onTap: () => _onChannelOk(item, i),
-                          );
-                        },
-                      );
-                    },
-                  ),
+                          },
+                        );
+                      },
+                    ),
+            ),
           ),
         ],
       ),
@@ -746,20 +763,35 @@ class _LiveScreenState extends State<LiveScreen> {
                 ),
                 const SizedBox(height: 10),
                 // Channel name directly below the mini window.
-                Text(
-                  item.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
+                FadeSlideIn(
+                  key: ValueKey('live-name-${item.id}'),
+                  begin: const Offset(0, 8),
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    item.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
-                // EPG from the provider (when available).
-                Expanded(child: _buildEpg(item)),
+                // EPG from the provider (when available). Only this block is
+                // animated: the Mini TV video widget above stays mounted.
+                Expanded(
+                  child: FadeSlideIn(
+                    key: ValueKey(
+                      'live-epg-${item.id}-$_epgToken-${_epg.length}',
+                    ),
+                    begin: const Offset(0, 10),
+                    duration: const Duration(milliseconds: 200),
+                    child: _buildEpg(item),
+                  ),
+                ),
               ],
             ),
     );
@@ -902,9 +934,10 @@ class _GroupTileState extends State<_GroupTile> {
       },
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          // A real gap between bouquet names instead of packed rows.
           margin: EdgeInsets.symmetric(
             horizontal: 5,
             vertical: widget.compact ? 2 : 4,
@@ -1001,7 +1034,9 @@ class _ChannelTileState extends State<_ChannelTile> {
       },
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
           color: highlighted
               ? Colors.white.withValues(alpha: 0.18)
               : Colors.transparent,

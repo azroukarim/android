@@ -1,4 +1,4 @@
-# Streamplayer - build 5.3.140
+# Streamplayer - build 5.3.141
 
 APK de production pour boîtier TV, Android TV, Google TV, Fire TV, téléphones,
 
@@ -12,11 +12,11 @@ par FFmpeg/libmpv.
 
 | --- | --- |
 
-| [`Streamplayer_v5.3.140_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.140_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
+| [`Streamplayer_v5.3.141_arm32.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.141_arm32.apk) | `armeabi-v7a` (boîtiers TV 32 bits) |
 
-| [`Streamplayer_v5.3.140_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.140_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
+| [`Streamplayer_v5.3.141_arm64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.141_arm64.apk) | `arm64-v8a` (téléphones/tablettes et TV 64 bits) |
 
-| [`Streamplayer_v5.3.140_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.140_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
+| [`Streamplayer_v5.3.141_x86_64.apk`](https://github.com/azroukarim/android/raw/main/Streamplayer_v5.3.141_x86_64.apk) | `x86_64` (émulateurs / WSA / TV x86) |
 
 ## Mise à jour automatique
 
@@ -135,6 +135,25 @@ désormais, en haut de page, **l'adresse locale**, la **MAC Address** et la
 portail isolé. La même paire apparaît dans l'application, à côté du QR code,
 
 dans **Changer la liste → QR / gestion Web**.
+
+## Nouveautés 5.3.141
+
+- **Transitions fluides entre les écrans.** Chaque ouverture de page passe en
+  fondu avec un léger glissement et un très discret zoom ; l'écran précédent
+  recule doucement.
+- **Animations dans les listes et panneaux.** Les bouquets, chaînes, films,
+  séries, résultats de recherche et le formulaire de configuration
+  apparaissent en fondu/glissement ; les lignes et boutons sélectionnés
+  s'animent au focus.
+- **Lecteur.** Les bandeaux haut et bas glissent et s'estompent à l'affichage
+  et à la disparition des contrôles ; le panneau des chaînes glisse depuis la
+  gauche (et s'anime au passage bouquets ↔ chaînes), le panneau des réglages
+  depuis la droite.
+- **Bandeau d'informations TV ajusté.** Sur les boîtiers TV, le nom de la
+  chaîne et le logo sont agrandis et les marges resserrées pour un bandeau
+  compact et lisible.
+- Mouvements adoucis sur TV et respect du réglage système « supprimer les
+  animations ». Aucun changement de lecture.
 
 ## Nouveautés 5.3.140
 

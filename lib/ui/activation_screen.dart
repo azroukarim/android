@@ -306,7 +306,9 @@ class _RetryButtonState extends State<_RetryButton> {
       onFocusChange: (focused) => setState(() => _focused = focused),
       child: GestureDetector(
         onTap: () => widget.onTap(),
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
           height: 50,
           alignment: Alignment.center,
           decoration: BoxDecoration(

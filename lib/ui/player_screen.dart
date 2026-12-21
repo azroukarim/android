@@ -15,6 +15,7 @@ import '../data/stalker_api.dart';
 import '../data/subtitles.dart';
 import '../data/weather_service.dart';
 import '../theme.dart';
+import 'app_motion.dart';
 import 'back_guard.dart';
 import 'marquee_text.dart';
 import 'tv_focus.dart';
@@ -1588,12 +1589,39 @@ class _PlayerScreenState extends State<PlayerScreen>
                       ),
                     ),
                   ),
-                if (_controlsVisible) _buildTopBar(),
-                if (_controlsVisible && !_channelListOpen) _buildInfoBar(item),
+                _buildTopBar(),
+                _buildInfoBar(item),
                 if (_channelListOpen && _isLive) _buildChannelList(),
                 if (_settingsOpen) _buildSettingsPanel(),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Keeps an overlay bar mounted so showing and hiding it both slide and
+  /// fade instead of popping. While hidden it is transparent, ignores taps
+  /// and is skipped by focus traversal.
+  Widget _motionBar({
+    required bool visible,
+    required Offset hiddenOffset,
+    required Widget child,
+  }) {
+    return IgnorePointer(
+      ignoring: !visible,
+      child: ExcludeFocus(
+        excluding: !visible,
+        child: AnimatedSlide(
+          offset: visible ? Offset.zero : hiddenOffset,
+          duration: const Duration(milliseconds: 200),
+          curve: visible ? Curves.easeOutCubic : Curves.easeInCubic,
+          child: AnimatedOpacity(
+            opacity: visible ? 1 : 0,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            child: child,
           ),
         ),
       ),
@@ -1605,34 +1633,45 @@ class _PlayerScreenState extends State<PlayerScreen>
       top: 0,
       left: 0,
       right: 0,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(44, 18, 44, 34),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.black.withValues(alpha: 0.78), Colors.transparent],
+      child: _motionBar(
+        visible: _controlsVisible,
+        hiddenOffset: const Offset(0, -0.4),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(44, 18, 44, 34),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: 0.78),
+                Colors.transparent,
+              ],
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 30),
-            const Spacer(),
-            Text(
-              _clock,
-              style: const TextStyle(
+          child: Row(
+            children: [
+              const Icon(
+                Icons.arrow_back_rounded,
                 color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
+                size: 30,
               ),
-            ),
-            const SizedBox(width: 18),
-            Text(
-              '${_index + 1} / ${_items.length}',
-              style: const TextStyle(color: Colors.white, fontSize: 15),
-            ),
-          ],
+              const Spacer(),
+              Text(
+                _clock,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(width: 18),
+              Text(
+                '${_index + 1} / ${_items.length}',
+                style: const TextStyle(color: Colors.white, fontSize: 15),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1646,31 +1685,44 @@ class _PlayerScreenState extends State<PlayerScreen>
       top: 0,
       bottom: 0,
       width: 360,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: kTileGradient.begin,
-            end: kTileGradient.end,
-            colors: [
-              kTileTop.withValues(alpha: 0.85),
-              kTileBottom.withValues(alpha: 0.85),
+      child: FadeSlideIn(
+        begin: const Offset(-44, 0),
+        duration: const Duration(milliseconds: 210),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: kTileGradient.begin,
+              end: kTileGradient.end,
+              colors: [
+                kTileTop.withValues(alpha: 0.85),
+                kTileBottom.withValues(alpha: 0.85),
+              ],
+            ),
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(9),
+            ),
+            border: Border(
+              right: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.5),
+                blurRadius: 24,
+              ),
             ],
           ),
-          borderRadius: const BorderRadius.horizontal(
-            right: Radius.circular(9),
-          ),
-          border: Border(
-            right: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.5),
-              blurRadius: 24,
+          child: SafeArea(
+            child: FadeSlideIn(
+              key: ValueKey(
+                _groupsOpen
+                    ? 'player-groups'
+                    : 'player-channels-$_browseGroupId-${_loadingBrowse ? 'loading' : 'ready'}',
+              ),
+              begin: const Offset(-18, 0),
+              duration: const Duration(milliseconds: 190),
+              child: _groupsOpen ? _buildGroupPanel() : _buildChannelPanel(),
             ),
-          ],
-        ),
-        child: SafeArea(
-          child: _groupsOpen ? _buildGroupPanel() : _buildChannelPanel(),
+          ),
         ),
       ),
     );
@@ -1740,91 +1792,95 @@ class _PlayerScreenState extends State<PlayerScreen>
       top: 0,
       bottom: 0,
       width: 380,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.centerRight,
-            end: Alignment.centerLeft,
-            colors: [Color(0xFA080812), Color(0xF20B0B18)],
-          ),
-          border: Border(
-            left: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.5),
-              blurRadius: 24,
+      child: FadeSlideIn(
+        begin: const Offset(48, 0),
+        duration: const Duration(milliseconds: 210),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.centerRight,
+              end: Alignment.centerLeft,
+              colors: [Color(0xFA080812), Color(0xF20B0B18)],
             ),
-          ],
-        ),
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.settings_rounded,
-                      color: kAccent,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      S.of(context).t('player.settings'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: _closeSettings,
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(
-                          Icons.close_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: Text(
-                  _items.isEmpty ? '' : _items[_index].name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 10.5),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Expanded(
-                child: ListView(
-                  controller: _settingsScroll,
-                  padding: const EdgeInsets.only(bottom: 8),
-                  children: rows,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.fromLTRB(18, 6, 12, 12),
-                child: Row(
-                  children: [
-                    _hint('↑ ↓', S.of(context).t('player.choose')),
-                    const Spacer(),
-                    _hint('OK', S.of(context).t('player.apply')),
-                    const SizedBox(width: 12),
-                    _hint('BACK', S.of(context).t('player.close')),
-                  ],
-                ),
+            border: Border(
+              left: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.5),
+                blurRadius: 24,
               ),
             ],
+          ),
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.settings_rounded,
+                        color: kAccent,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        S.of(context).t('player.settings'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: _closeSettings,
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.close_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Text(
+                    _items.isEmpty ? '' : _items[_index].name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 10.5),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Expanded(
+                  child: ListView(
+                    controller: _settingsScroll,
+                    padding: const EdgeInsets.only(bottom: 8),
+                    children: rows,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 6, 12, 12),
+                  child: Row(
+                    children: [
+                      _hint('↑ ↓', S.of(context).t('player.choose')),
+                      const Spacer(),
+                      _hint('OK', S.of(context).t('player.apply')),
+                      const SizedBox(width: 12),
+                      _hint('BACK', S.of(context).t('player.close')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1874,7 +1930,9 @@ class _PlayerScreenState extends State<PlayerScreen>
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
         height: 34,
         padding: const EdgeInsets.only(left: 14, right: 12),
         decoration: BoxDecoration(
@@ -2071,7 +2129,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     final focused = selected && _listFocusGroups;
     return GestureDetector(
       onTap: () => _selectBrowseGroup(index),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 100),
+        curve: Curves.easeOut,
         padding: const EdgeInsets.only(left: 14, right: 10),
         decoration: BoxDecoration(
           color: selected
@@ -2127,7 +2187,9 @@ class _PlayerScreenState extends State<PlayerScreen>
         setState(() => _channelListIndex = index);
         _onChannelOk();
       },
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 100),
+        curve: Curves.easeOut,
         padding: const EdgeInsets.only(left: 16, right: 8),
         decoration: BoxDecoration(
           color: selected
@@ -2204,179 +2266,191 @@ class _PlayerScreenState extends State<PlayerScreen>
   Widget _buildInfoBar(MediaItem item) {
     final program = _currentProgram;
     final next = _nextProgram;
-    // Phones in landscape are short: keep the bar compact there so it does
-    // not cover half of the picture. TV boxes and WSA (tall/wide) keep the
-    // full-size layout.
-    final compact = MediaQuery.sizeOf(context).shortestSide < 500;
+    // Phones in landscape are short, and Android TV / Google TV boxes report
+    // only 540 or 720 logical pixels of height on a 1080p screen: the full
+    // layout would cover nearly half of the picture there. Use the compact
+    // bar for both; WSA and tall tablets keep the full-size layout.
+    final size = MediaQuery.sizeOf(context);
+    final phone = size.shortestSide < 500;
+    final tv = !phone && size.height < 800;
+    final compact = phone || tv;
     return Positioned(
       left: 0,
       right: 0,
       bottom: 0,
-      child: Container(
-        padding: compact
-            ? const EdgeInsets.fromLTRB(20, 12, 20, 8)
-            : const EdgeInsets.fromLTRB(44, 52, 44, 20),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.transparent, Color(0xF2070713), Colors.black],
-            stops: [0.0, 0.55, 1.0],
+      child: _motionBar(
+        visible: _controlsVisible && !_channelListOpen,
+        hiddenOffset: const Offset(0, 0.16),
+        child: Container(
+          // On TV the channel logo is larger; the bar keeps the same height by
+          // using tighter margins and slightly shorter EPG lines.
+          padding: tv
+              ? const EdgeInsets.fromLTRB(20, 6, 20, 6)
+              : compact
+              ? const EdgeInsets.fromLTRB(20, 12, 20, 8)
+              : const EdgeInsets.fromLTRB(44, 52, 44, 20),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.transparent, Color(0xF2070713), Colors.black],
+              stops: [0.0, 0.55, 1.0],
+            ),
           ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_playingGroupName.isNotEmpty || !_isLive)
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: compact ? 6 : 8,
-                                  vertical: compact ? 1 : 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                                child: Text(
-                                  _playingGroupName.isNotEmpty
-                                      ? _playingGroupName.toUpperCase()
-                                      : _kindLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: compact ? 8.5 : 10,
-                                    letterSpacing: compact ? 0.8 : 1.1,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_playingGroupName.isNotEmpty || !_isLive)
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: compact ? 6 : 8,
+                                    vertical: compact ? 1 : 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                  child: Text(
+                                    _playingGroupName.isNotEmpty
+                                        ? _playingGroupName.toUpperCase()
+                                        : _kindLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white60,
+                                      fontSize: compact ? 8.5 : 10,
+                                      letterSpacing: compact ? 0.8 : 1.1,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      SizedBox(height: compact ? 2 : 5),
-                      Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: compact ? 18 : 27,
-                          fontWeight: FontWeight.w900,
-                          height: 1.1,
-                        ),
-                      ),
-                      SizedBox(height: compact ? 4 : 8),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          _buildLogo(item, compact: compact),
-                          SizedBox(width: compact ? 8 : 16),
-                          Expanded(
-                            child: _isLive
-                                ? _buildLiveProgram(
-                                    program,
-                                    next,
-                                    compact: compact,
-                                  )
-                                : _buildVodProgress(compact: compact),
+                            ],
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: compact ? 12 : 24),
-                SizedBox(
-                  width: compact ? 128 : 196,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ValueListenableBuilder<WeatherInfo?>(
-                        valueListenable: WeatherService.I.current,
-                        builder: (context, weather, _) {
-                          if (weather == null) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              bottom: _streamInfo.isNotEmpty
-                                  ? (compact ? 3 : 6)
-                                  : 0,
-                            ),
-                            child: _buildInfobarWeather(
-                              weather,
-                              compact: compact,
-                            ),
-                          );
-                        },
-                      ),
-                      if (_streamInfo.isNotEmpty)
+                        SizedBox(height: compact ? 2 : 5),
                         Text(
-                          _streamInfo,
+                          item.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: compact ? 9.5 : 12,
-                            letterSpacing: 0.2,
+                            fontSize: compact ? 18 : 27,
+                            fontWeight: FontWeight.w900,
+                            height: 1.1,
                           ),
                         ),
-                    ],
+                        SizedBox(height: tv ? 2 : (compact ? 4 : 8)),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            _buildLogo(item, compact: compact, tv: tv),
+                            SizedBox(width: compact ? 8 : 16),
+                            Expanded(
+                              child: _isLive
+                                  ? _buildLiveProgram(
+                                      program,
+                                      next,
+                                      compact: compact,
+                                    )
+                                  : _buildVodProgress(compact: compact),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            SizedBox(height: compact ? 6 : 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _hint('OK', _isLive ? '' : 'PLAY / PAUSE'),
-                          const SizedBox(width: 14),
-                          _hint(
-                            '←  →',
-                            _isLive ? '' : S.of(context).t('player.forward'),
+                  SizedBox(width: compact ? 12 : 24),
+                  SizedBox(
+                    width: compact ? 128 : 196,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ValueListenableBuilder<WeatherInfo?>(
+                          valueListenable: WeatherService.I.current,
+                          builder: (context, weather, _) {
+                            if (weather == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                bottom: _streamInfo.isNotEmpty
+                                    ? (compact ? 3 : 6)
+                                    : 0,
+                              ),
+                              child: _buildInfobarWeather(
+                                weather,
+                                compact: compact,
+                              ),
+                            );
+                          },
+                        ),
+                        if (_streamInfo.isNotEmpty)
+                          Text(
+                            _streamInfo,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: compact ? 9.5 : 12,
+                              letterSpacing: 0.2,
+                            ),
                           ),
-                          const SizedBox(width: 14),
-                          if (_isLive) ...[
-                            _hint('↑', ''),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: tv ? 2 : (compact ? 6 : 12)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _hint('OK', _isLive ? '' : 'PLAY / PAUSE'),
                             const SizedBox(width: 14),
-                            _hint('CH ±', ''),
+                            _hint(
+                              '←  →',
+                              _isLive ? '' : S.of(context).t('player.forward'),
+                            ),
                             const SizedBox(width: 14),
-                          ],
-                          if (_showEpisodeNav) ...[
-                            _buildItemNav(),
+                            if (_isLive) ...[
+                              _hint('↑', ''),
+                              const SizedBox(width: 14),
+                              _hint('CH ±', ''),
+                              const SizedBox(width: 14),
+                            ],
+                            if (_showEpisodeNav) ...[
+                              _buildItemNav(),
+                              const SizedBox(width: 8),
+                            ],
+                            _buildSettingsButton(),
                             const SizedBox(width: 8),
+                            _buildScreenModeButton(),
                           ],
-                          _buildSettingsButton(),
-                          const SizedBox(width: 8),
-                          _buildScreenModeButton(),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2466,20 +2540,27 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  Widget _buildLogo(MediaItem item, {bool compact = false}) {
+  Widget _buildLogo(MediaItem item, {bool compact = false, bool tv = false}) {
     // Movies and series use a real poster (portrait): give it a taller frame
     // than the square channel logo so it stays readable in the info bar.
+    // TV boxes get a larger logo without making the bar taller.
     final vod = widget.kind != MediaKind.live;
-    final width = vod ? (compact ? 34.0 : 108.0) : (compact ? 44.0 : 96.0);
-    final height = vod ? (compact ? 48.0 : 150.0) : (compact ? 44.0 : 96.0);
+    final width = vod
+        ? (tv ? 44.0 : (compact ? 34.0 : 108.0))
+        : (tv ? 58.0 : (compact ? 44.0 : 96.0));
+    final height = vod
+        ? (tv ? 62.0 : (compact ? 48.0 : 150.0))
+        : (tv ? 58.0 : (compact ? 44.0 : 96.0));
     return Container(
       width: width,
       height: height,
-      padding: EdgeInsets.all(vod ? (compact ? 2 : 5) : (compact ? 4 : 10)),
+      padding: EdgeInsets.all(
+        vod ? (tv ? 3 : (compact ? 2 : 5)) : (tv ? 5 : (compact ? 4 : 10)),
+      ),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(
-          vod ? (compact ? 5 : 9) : (compact ? 5 : 7),
+          vod ? (tv ? 7 : (compact ? 5 : 9)) : (tv ? 6 : (compact ? 5 : 7)),
         ),
         border: Border.all(color: Colors.white12),
       ),
@@ -2487,10 +2568,12 @@ class _PlayerScreenState extends State<PlayerScreen>
           ? Image.network(
               item.logo,
               fit: BoxFit.contain,
-              cacheWidth: vod ? (compact ? 120 : 320) : (compact ? 120 : 240),
-              errorBuilder: (_, _, _) => _logoFallback(item, vod, compact),
+              cacheWidth: vod
+                  ? (tv ? 180 : (compact ? 120 : 320))
+                  : (tv ? 180 : (compact ? 120 : 240)),
+              errorBuilder: (_, _, _) => _logoFallback(item, vod, compact, tv),
             )
-          : _logoFallback(item, vod, compact),
+          : _logoFallback(item, vod, compact, tv),
     );
   }
 
@@ -2498,6 +2581,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     MediaItem item, [
     bool large = false,
     bool compact = false,
+    bool tv = false,
   ]) {
     final letter = item.name.isEmpty
         ? 'TV'
@@ -2507,7 +2591,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         letter,
         style: TextStyle(
           color: Colors.white,
-          fontSize: compact ? 18 : (large ? 44 : 36),
+          fontSize: tv ? 26 : (compact ? 18 : (large ? 44 : 36)),
           fontWeight: FontWeight.w900,
         ),
       ),
@@ -2560,7 +2644,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
           ],
         ),
-        SizedBox(height: compact ? 3 : 6),
+        SizedBox(height: compact ? 2 : 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(2),
           child: LinearProgressIndicator(
@@ -2570,7 +2654,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             valueColor: const AlwaysStoppedAnimation(kRed),
           ),
         ),
-        SizedBox(height: compact ? 2 : 4),
+        SizedBox(height: compact ? 1 : 4),
         Row(
           children: [
             Text(

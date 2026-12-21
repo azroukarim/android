@@ -1,18 +1,18 @@
 {
     "files": {
         "x86_64": {
-            "sha256": "d7d70c2f6251136da5070ab9c09ecd57cb9b645462aea2d19595bfe6d3687cf8",
-            "name": "Streamplayer_v5.3.140_x86_64.apk"
+            "sha256": "100e216776cb11fc304011228ac6c496a9dad889ce368f2c8b3c8b87620e83a9",
+            "name": "Streamplayer_v5.3.141_x86_64.apk"
         },
         "arm64-v8a": {
-            "sha256": "9799b7a97d2a898fee428236e6af557a5967ea220c7629f2829d1ff22c8a32b9",
-            "name": "Streamplayer_v5.3.140_arm64.apk"
+            "sha256": "c4c91b5486427fa2108882fb11e014556a2e759d8ee69ffef225c5d18f7eefed",
+            "name": "Streamplayer_v5.3.141_arm64.apk"
         },
         "armeabi-v7a": {
-            "sha256": "3a8963e0b0009319cfe043d2aa63a6793cda6dcfd2fca2ef7d66149623d378cb",
-            "name": "Streamplayer_v5.3.140_arm32.apk"
+            "sha256": "c66342a3428a7abdfe7902860babe38682376c8656d2e28fdda4022237af9fe8",
+            "name": "Streamplayer_v5.3.141_arm32.apk"
         }
     },
-    "version": "5.3.140",
-    "notes": "Version 5.3.140 : bandeau d'informations repensé (nom de la chaîne en haut, logo dessous, météo ville/jour/demain au-dessus de la qualité), touches du bas plus compactes et centrées sans BACK/SORTIR, bouton ÉCRAN qui change de mode directement, bandeau réduit sur téléphone, panneau des chaînes sans CH-/CH+ ni BACK et centré sur la chaîne en cours. Aucun changement de lecture."
+    "version": "5.3.141",
+    "notes": "Version 5.3.141 : transitions fluides entre les écrans (fondu + léger glissement), apparition animée des listes et panneaux (bouquets, chaînes, films, séries, recherche, configuration) et des lignes/boutons au focus, bandeaux et panneaux du lecteur animés (chaînes depuis la gauche, réglages depuis la droite). Bandeau d'informations TV agrandi et compacté. Mouvements adoucis sur TV et respect du réglage système « supprimer les animations ». Aucun changement de lecture."
 }

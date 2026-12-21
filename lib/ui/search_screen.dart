@@ -8,6 +8,7 @@ import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'app_backdrop.dart';
+import 'app_motion.dart';
 import 'back_guard.dart';
 import 'player_screen.dart';
 import 'top_nav.dart';
@@ -182,82 +183,50 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
                 Expanded(
-                  child: _error != null
-                      ? Center(
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        )
-                      : _loading
-                      ? const Center(
-                          child: CircularProgressIndicator(color: kAccent),
-                        )
-                      : _results.isEmpty
-                      ? Center(
-                          child: Text(
-                            S.of(context).t('search.type'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
+                  child: FadeSlideIn(
+                    key: ValueKey(
+                      'search-${_kind.name}-${_error != null
+                          ? 'error'
+                          : _loading
+                          ? 'loading'
+                          : _results.isEmpty
+                          ? 'empty'
+                          : 'results-${_results.length}-${_results.first.id}'}',
+                    ),
+                    begin: const Offset(0, 12),
+                    child: _error != null
+                        ? Center(
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(color: Colors.white),
                             ),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
-                          itemCount: _results.length,
-                          itemBuilder: (ctx, i) {
-                            final item = _results[i];
-                            return TvFocus(
-                              onActivate: () => _play(i),
-                              child: GestureDetector(
-                                onTap: () => _play(i),
-                                child: Container(
-                                  height: 50,
-                                  margin: const EdgeInsets.only(bottom: 3),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  color: Colors.white.withValues(alpha: 0.03),
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 40,
-                                        height: 28,
-                                        child: item.logo.isNotEmpty
-                                            ? Image.network(
-                                                item.logo,
-                                                fit: BoxFit.contain,
-                                                cacheWidth: 72,
-                                                errorBuilder: (_, __, ___) =>
-                                                    const SizedBox.shrink(),
-                                              )
-                                            : const SizedBox.shrink(),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          item.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 15,
-                                          ),
-                                        ),
-                                      ),
-                                      const Icon(
-                                        Icons.play_arrow_rounded,
-                                        color: Colors.white,
-                                        size: 20,
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                          )
+                        : _loading
+                        ? const Center(
+                            child: CircularProgressIndicator(color: kAccent),
+                          )
+                        : _results.isEmpty
+                        ? Center(
+                            child: Text(
+                              S.of(context).t('search.type'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+                            itemCount: _results.length,
+                            itemBuilder: (ctx, i) {
+                              final item = _results[i];
+                              return _ResultTile(
+                                item: item,
+                                onTap: () => _play(i),
+                              );
+                            },
+                          ),
+                  ),
                 ),
               ],
             ),
@@ -274,6 +243,77 @@ class _SearchScreenState extends State<SearchScreen> {
           items: List<MediaItem>.of(_results),
           initialIndex: index,
           kind: _kind,
+        ),
+      ),
+    );
+  }
+}
+
+class _ResultTile extends StatefulWidget {
+  final MediaItem item;
+  final VoidCallback onTap;
+
+  const _ResultTile({required this.item, required this.onTap});
+
+  @override
+  State<_ResultTile> createState() => _ResultTileState();
+}
+
+class _ResultTileState extends State<_ResultTile> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    return TvFocus(
+      onActivate: widget.onTap,
+      onFocusChange: (f) => setState(() => _focused = f),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
+          height: 50,
+          margin: const EdgeInsets.only(bottom: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: _focused ? 0.14 : 0.03),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: _focused ? kAccent : Colors.transparent,
+              width: 1.2,
+            ),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 40,
+                height: 28,
+                child: item.logo.isNotEmpty
+                    ? Image.network(
+                        item.logo,
+                        fit: BoxFit.contain,
+                        cacheWidth: 72,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 15),
+                ),
+              ),
+              Icon(
+                Icons.play_arrow_rounded,
+                color: _focused ? kAccent : Colors.white,
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );

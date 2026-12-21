@@ -16,6 +16,7 @@ import '../data/xtream_api.dart';
 import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'app_backdrop.dart';
+import 'app_motion.dart';
 import 'back_guard.dart';
 import 'bouquet_screen.dart';
 import 'tv_focus.dart';
@@ -782,9 +783,14 @@ class _SetupScreenState extends State<SetupScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Expanded(
-                                child: _formVisible
-                                    ? _buildForm(hasPlaylist)
-                                    : _buildGrid(),
+                                child: FadeSlideIn(
+                                  key: ValueKey(
+                                    _formVisible ? 'setup-form' : 'setup-grid',
+                                  ),
+                                  child: _formVisible
+                                      ? _buildForm(hasPlaylist)
+                                      : _buildGrid(),
+                                ),
                               ),
                               const SizedBox(width: 16),
                               _buildSidePanel(),
@@ -1610,7 +1616,9 @@ class _ModeButtonState extends State<_ModeButton> {
       underline: true,
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: widget.selected ? kPurple : const Color(0xFF151329),
@@ -1665,7 +1673,9 @@ class _PrimaryButtonState extends State<_PrimaryButton> {
       onFocusChange: (f) => setState(() => _focused = f),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
           width: 170,
           height: 44,
           alignment: Alignment.center,
@@ -1711,7 +1721,9 @@ class _SecondaryButtonState extends State<_SecondaryButton> {
       onFocusChange: (f) => setState(() => _focused = f),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
           width: 120,
           height: 44,
           alignment: Alignment.center,
@@ -1842,7 +1854,9 @@ class _HeaderButtonState extends State<_HeaderButton> {
       underline: true,
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
           margin: const EdgeInsets.only(left: 8),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(

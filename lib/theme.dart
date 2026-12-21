@@ -1,7 +1,9 @@
 ﻿import 'package:flutter/material.dart';
 
+import 'ui/app_motion.dart';
+
 /// Single source of truth for the version shown across the UI.
-const String kAppVersion = '5.3.140';
+const String kAppVersion = '5.3.141';
 
 const kBg = Color(0xFF070713);
 const kPanel = Color(0xFF12111E);
@@ -37,6 +39,16 @@ ThemeData buildTheme() {
   // need emphasis still override it with w900. The font is not bold by default.
   final t = base.textTheme;
   return base.copyWith(
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: AppPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: AppPageTransitionsBuilder(),
+        TargetPlatform.iOS: AppPageTransitionsBuilder(),
+        TargetPlatform.linux: AppPageTransitionsBuilder(),
+        TargetPlatform.macOS: AppPageTransitionsBuilder(),
+        TargetPlatform.windows: AppPageTransitionsBuilder(),
+      },
+    ),
     textTheme: t.copyWith(
       bodyLarge: t.bodyLarge?.copyWith(fontWeight: FontWeight.w400),
       bodyMedium: t.bodyMedium?.copyWith(fontWeight: FontWeight.w400),
